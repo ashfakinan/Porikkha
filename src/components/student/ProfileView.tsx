@@ -8,7 +8,6 @@ import {
   Flame,
   LogIn,
   LogOut,
-  ShieldCheck,
   Snowflake,
   Trophy,
 } from 'lucide-react';
@@ -22,14 +21,12 @@ import { updateLeaderboardOptIn } from '../../services/firestoreService';
 interface ProfileViewProps {
   user: User | null;
   profile: UserProfile | null;
-  isAdmin: boolean;
   dark: boolean;
   onToggleTheme: () => void;
   lang: Lang;
   onToggleLang: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
-  onOpenAdmin: () => void;
   onOpenProgress: () => void;
   onOpenSaved: () => void;
   onOpenLeaderboard: () => void;
@@ -43,14 +40,12 @@ interface ProfileViewProps {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
   profile,
-  isAdmin,
   dark,
   onToggleTheme,
   lang,
   onToggleLang,
   onSignIn,
   onSignOut,
-  onOpenAdmin,
   onOpenProgress,
   onOpenSaved,
   onOpenLeaderboard,
@@ -202,13 +197,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
           </div>
         </div>
-      )}
-
-      {isAdmin && (
-        <button type="button" className="porikkha-btn mb-4" onClick={onOpenAdmin}>
-          <ShieldCheck className="w-4 h-4" />
-          <span>Open Admin Panel (/admin)</span>
-        </button>
       )}
 
       <div className="grid grid-cols-2 gap-2 my-3">

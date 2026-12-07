@@ -229,7 +229,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setReportSending(true);
     try {
       await onReportQuestion(q, reportReason, reportNote);
-      setReportMsg('Report sent to admin.');
+      setReportMsg('Report submitted. Thank you.');
       setReportNote('');
       setReportOpen(false);
     } finally {

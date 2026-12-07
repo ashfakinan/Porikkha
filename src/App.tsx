@@ -1,7 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { BookOpen, Home, Swords, Target, User as UserIcon } from 'lucide-react';
-import { ADMIN_EMAIL, isAdminUser } from './config/admin';
+import { isAdminUser } from './config/admin';
 import { auth, googleProvider, testConnection } from './config/firebase';
 import {
   awardBattleXp,
@@ -638,8 +638,7 @@ export default function App() {
             <h1 className="porikkha-h1 mt-1">Porikkha Admin</h1>
             <div className="porikkha-cont mt-5">
               <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
-                Sign in with the authorized administrator Google account (
-                <span className="font-mono-num">{ADMIN_EMAIL}</span>) to continue.
+                Sign in with an authorized administrator Google account to continue.
               </p>
               {authError && (
                 <p className="text-xs mb-3" style={{ color: 'var(--bad)' }}>
@@ -676,8 +675,7 @@ export default function App() {
                 Signed in as <span className="font-mono-num font-semibold">{user.email}</span>.
               </p>
               <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
-                Only <span className="font-mono-num">{ADMIN_EMAIL}</span> is permitted to access
-                the Porikkha admin panel.
+                This account does not have administrator permissions.
               </p>
               {authError && (
                 <p className="text-xs mb-3" style={{ color: 'var(--bad)' }}>
@@ -821,8 +819,6 @@ export default function App() {
             onOpenHistory={() => setScreen('history')}
             onOpenDueMistakes={() => setScreen('mistakes')}
             lang={lang}
-            isAdmin={adminAllowed}
-            onOpenAdmin={() => navigatePath('/admin')}
             onSignIn={handleSignIn}
           />
         )}
@@ -1020,14 +1016,12 @@ export default function App() {
           <ProfileView
             user={user}
             profile={profile}
-            isAdmin={adminAllowed}
             dark={dark}
             onToggleTheme={() => setDark(!dark)}
             lang={lang}
             onToggleLang={() => setLang(lang === 'en' ? 'bn' : 'en')}
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
-            onOpenAdmin={() => navigatePath('/admin')}
             onOpenProgress={() => setScreen('progress')}
             onOpenSaved={() => setScreen('saved')}
             onOpenLeaderboard={() => setScreen('leaderboard')}

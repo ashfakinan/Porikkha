@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Clock,
   Flame,
-  ShieldCheck,
   Snowflake,
   Sparkles,
   Target,
@@ -49,8 +48,6 @@ interface HomeViewProps {
   onOpenHistory: () => void;
   onOpenDueMistakes: () => void;
   lang: Lang;
-  isAdmin: boolean;
-  onOpenAdmin: () => void;
   onSignIn: () => void;
 }
 
@@ -77,8 +74,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenHistory,
   onOpenDueMistakes,
   lang,
-  isAdmin,
-  onOpenAdmin,
   onSignIn,
 }) => {
   const [expandedSubject, setExpandedSubject] = useState<Subject | null>(null);
@@ -406,25 +401,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </button>
       </div>
 
-      {isAdmin && (
-        <div
-          className="my-4 p-3 flex items-center justify-between gap-3"
-          style={{
-            border: '1px solid var(--ink)',
-            background: 'var(--surface)',
-            borderRadius: '2px',
-          }}
-        >
-          <div className="flex items-center gap-2 text-sm">
-            <ShieldCheck className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            <span>Admin access enabled</span>
-          </div>
-          <button type="button" className="porikkha-btn ghost sm" onClick={onOpenAdmin}>
-            Open /admin
-          </button>
-        </div>
-      )}
-
       <div className="porikkha-eyebrow mt-6 mb-2">{t.subjects}</div>
       <div className="porikkha-seg" role="group" aria-label="Question source filter">
         {(['board', 'admission', 'both'] as SourceFilter[]).map((src) => (
@@ -479,18 +455,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   >
                     {subj.chapters.length === 0 ? (
                       <div className="py-4 pr-3 text-sm" style={{ color: 'var(--muted)' }}>
-                        No {sourceFilter === 'both' ? '' : `${sourceFilter} `}questions uploaded for{' '}
+                        No {sourceFilter === 'both' ? '' : `${sourceFilter} `}questions available for{' '}
                         {subj.id} yet.
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            className="underline ml-2"
-                            style={{ color: 'var(--accent)' }}
-                            onClick={onOpenAdmin}
-                          >
-                            Upload in Admin
-                          </button>
-                        )}
                       </div>
                     ) : (
                       <>
@@ -540,8 +506,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         >
           <p className="font-semibold mb-1">Question bank is empty</p>
           <p style={{ color: 'var(--muted)' }}>
-            Admin can upload HTML MCQ files or load the starter HSC dataset from the{' '}
-            <span className="font-mono-num">/admin</span> route.
+            Questions are being added soon. Check back shortly.
           </p>
         </div>
       )}

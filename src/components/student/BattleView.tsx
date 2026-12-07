@@ -291,7 +291,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
     const qIds = shuffleAndPickQuestionIds(questions, settings);
     if (qIds.length === 0) {
-      setErrorMsg('No questions available for this selection. Upload questions in /admin first.');
+      setErrorMsg('No questions available for this selection yet.');
       return;
     }
 
@@ -313,7 +313,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       SUBJECTS.find((s) => questions.some((q) => q.subject === s.id))?.id || 'Physics';
     const available = questions.filter((q) => q.subject === firstWithQs).length;
     if (available === 0) {
-      setErrorMsg('No questions uploaded yet. Ask Admin to upload MCQs.');
+      setErrorMsg('No questions are available in the question bank yet.');
       return;
     }
     await handleCreate({

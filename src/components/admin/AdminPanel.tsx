@@ -171,24 +171,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     runParse(texts, parserCfg);
   };
 
-  const handleLoadVectorSheet = async () => {
-    setUploadError('');
-    try {
-      const res = await fetch('/assets/aistudio/mcq_93710e5e.html');
-      if (!res.ok) throw new Error('Could not load Vector MCQ HTML sheet.');
-      const html = await res.text();
-      setSubject('Physics');
-      setChapter('Vector (ভেক্টর)');
-      setSource('board');
-      setExamName('Board MCQ Sheet (Book 1)');
-      setYear('2024');
-      setRawHtmlFiles([html]);
-      runParse([html], parserCfg);
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Failed to load Vector MCQ sheet.');
-    }
-  };
-
   const readyItems = parsed.filter((p) => p.issues.length === 0);
 
   const handleSaveBatch = async () => {
@@ -533,9 +515,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={handleFilesSelected}
                   />
                 </label>
-                <button type="button" className="porikkha-btn ghost sm" onClick={handleLoadVectorSheet}>
-                  Load Vector Sheet (130 Qs)
-                </button>
                 <button type="button" className="porikkha-btn ghost sm" onClick={handleSampleFile}>
                   Use sample file
                 </button>

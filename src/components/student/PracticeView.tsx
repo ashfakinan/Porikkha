@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bookmark, BookmarkCheck, Flag, Sparkles, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Flag, Grid, X } from 'lucide-react';
 import type {
   BookmarkRecord,
   PracticeSettings,
@@ -13,7 +13,6 @@ interface PracticeViewProps {
   questions: Question[];
   settings: PracticeSettings;
   bookmarksMap: Map<string, BookmarkRecord>;
-  aiExplainRemaining: number;
   initialIndex?: number;
   initialAnswers?: number[];
   initialTimes?: number[];
@@ -27,7 +26,6 @@ interface PracticeViewProps {
   onFinish: (answers: number[], timesSpent: number[], totalElapsedSec: number) => void;
   onReportQuestion: (question: Question, reason: ReportReason, note: string) => Promise<void>;
   onToggleBookmark: (question: Question, note: string) => Promise<void>;
-  onExplainWithAi: (question: Question) => Promise<string>;
   onQuit: () => void;
   lang: Lang;
 }
@@ -36,7 +34,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   questions,
   settings,
   bookmarksMap,
-  aiExplainRemaining,
   initialIndex = 0,
   initialAnswers,
   initialTimes,
@@ -45,30 +42,27 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   onFinish,
   onReportQuestion,
   onToggleBookmark,
-  onExplainWithAi,
   onQuit,
   lang,
 }) => {
   const t = copy[lang];
   const isMock = !!settings.isMockExam;
   const [cur, setCur] = useState(initialIndex);
-  const [answers, setAnswers] = useState<number[]>(
+  const [answers, setAnswers] = useState<number[]>(() =>
     initialAnswers && initialAnswers.length === questions.length
       ? initialAnswers
       : Array(questions.length).fill(-1)
   );
-  const [timesSpent, setTimesSpent] = useState<number[]>(
+  const [timesSpent, setTimesSpent] = useState<number[]>(() =>
     initialTimes && initialTimes.length === questions.length
       ? initialTimes
       : Array(questions.length).fill(0)
   );
-  const [selected, setSelected] = useState<number>(
-    initialAnswers?.[initialIndex] !== undefined ? initialAnswers[initialIndex] : -1
-  );
-  const [submitted, setSubmitted] = useState<boolean>(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(
     initialSecondsLeft !== undefined ? initialSecondsLeft : settings.timerMinutes * 60
   );
+  const [navigatorOpen, setNavigatorOpen] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   // Report modal
   const [reportOpen, setReportOpen] = useState(false);
@@ -82,20 +76,24 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [noteText, setNoteText] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
 
-  // AI Explain state
-  const [explaining, setExplaining] = useState(false);
-  const [explainErr, setExplainErr] = useState('');
-  const [localAiExp, setLocalAiExp] = useState<Record<string, string>>({});
-
   const qStartRef = useRef<number>(Date.now());
   const sessionStartRef = useRef<number>(Date.now());
   const finishedRef = useRef(false);
+  const answersRef = useRef(answers);
+  const timesRef = useRef(timesSpent);
+  const curRef = useRef(cur);
+  const onFinishRef = useRef(onFinish);
+
+  answersRef.current = answers;
+  timesRef.current = timesSpent;
+  curRef.current = cur;
+  onFinishRef.current = onFinish;
 
   const q = questions[cur];
 
   useEffect(() => {
     qStartRef.current = Date.now();
-    setExplainErr('');
+    setReportMsg('');
   }, [cur]);
 
   useEffect(() => {
@@ -106,8 +104,11 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           window.clearInterval(iv);
           if (!finishedRef.current) {
             finishedRef.current = true;
+            const elapsedQ = Math.max(0, Math.round((Date.now() - qStartRef.current) / 1000));
+            const nextTimes = [...timesRef.current];
+            nextTimes[curRef.current] = (nextTimes[curRef.current] || 0) + elapsedQ;
             const totalElapsed = Math.round((Date.now() - sessionStartRef.current) / 1000);
-            onFinish(answers, timesSpent, totalElapsed);
+            onFinishRef.current(answersRef.current, nextTimes, totalElapsed);
           }
           return 0;
         }
@@ -115,7 +116,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(iv);
-  }, [settings.timerMinutes, answers, timesSpent, onFinish]);
+  }, [settings.timerMinutes]);
 
   useEffect(() => {
     if (onProgressSave) {
@@ -125,9 +126,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
   if (!q) return null;
 
+  const selected = answers[cur] ?? -1;
+  const answeredCount = answers.filter((a) => a >= 0).length;
+  const unansweredCount = questions.length - answeredCount;
   const currentBookmark = bookmarksMap.get(q.id);
-  const officialExp = q.explanation?.trim() || '';
-  const aiExp = localAiExp[q.id] || q.aiExplanation?.trim() || '';
 
   const formatTimer = (sec: number) => {
     const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -135,92 +137,83 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     return `${m}:${s}`;
   };
 
-  const handleSubmit = () => {
-    // In Mock Exam mode, no immediate reveal or explanation: record answer & advance!
-    if (isMock) {
-      if (selected < 0) return;
-      const elapsedQ = Math.max(1, Math.round((Date.now() - qStartRef.current) / 1000));
-      const nextAnswers = [...answers];
-      nextAnswers[cur] = selected;
-      const nextTimes = [...timesSpent];
-      nextTimes[cur] = elapsedQ;
-      setAnswers(nextAnswers);
-      setTimesSpent(nextTimes);
-
-      if (cur + 1 >= questions.length) {
-        if (!finishedRef.current) {
-          finishedRef.current = true;
-          const totalElapsed = Math.round((Date.now() - sessionStartRef.current) / 1000);
-          onFinish(nextAnswers, nextTimes, totalElapsed);
-        }
-      } else {
-        setCur(cur + 1);
-        setSelected(nextAnswers[cur + 1] ?? -1);
-      }
-      return;
-    }
-
-    if (submitted) {
-      if (cur + 1 >= questions.length) {
-        if (!finishedRef.current) {
-          finishedRef.current = true;
-          const totalElapsed = Math.round((Date.now() - sessionStartRef.current) / 1000);
-          onFinish(answers, timesSpent, totalElapsed);
-        }
-      } else {
-        setCur(cur + 1);
-        setSelected(-1);
-        setSubmitted(false);
-        setReportMsg('');
-      }
-      return;
-    }
-
-    if (selected < 0) return;
+  const recordCurrentQuestionTime = () => {
     const elapsedQ = Math.max(1, Math.round((Date.now() - qStartRef.current) / 1000));
-    const nextAnswers = [...answers];
-    nextAnswers[cur] = selected;
     const nextTimes = [...timesSpent];
-    nextTimes[cur] = elapsedQ;
-
-    setAnswers(nextAnswers);
+    nextTimes[cur] = (nextTimes[cur] || 0) + elapsedQ;
     setTimesSpent(nextTimes);
-    setSubmitted(true);
+    return nextTimes;
+  };
+
+  const finalizeExam = (finalAnswers: number[], finalTimes: number[]) => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    const totalElapsed = Math.round((Date.now() - sessionStartRef.current) / 1000);
+    onFinish(finalAnswers, finalTimes, totalElapsed);
+  };
+
+  const handleSelectOption = (optIndex: number) => {
+    setAnswers((prev) => {
+      const next = [...prev];
+      next[cur] = next[cur] === optIndex ? -1 : optIndex;
+      return next;
+    });
+  };
+
+  const handlePrev = () => {
+    if (cur <= 0) return;
+    recordCurrentQuestionTime();
+    setCur(cur - 1);
+  };
+
+  const handleNext = () => {
+    const nextTimes = recordCurrentQuestionTime();
+    if (cur + 1 >= questions.length) {
+      if (unansweredCount === 0) {
+        finalizeExam(answers, nextTimes);
+      } else {
+        setConfirmSubmitOpen(true);
+      }
+      return;
+    }
+    setCur(cur + 1);
   };
 
   const handleSkip = () => {
-    const elapsedQ = Math.max(1, Math.round((Date.now() - qStartRef.current) / 1000));
     const nextAnswers = [...answers];
     nextAnswers[cur] = -1;
-    const nextTimes = [...timesSpent];
-    nextTimes[cur] = elapsedQ;
     setAnswers(nextAnswers);
-    setTimesSpent(nextTimes);
+    const nextTimes = recordCurrentQuestionTime();
 
     if (cur + 1 >= questions.length) {
-      if (!finishedRef.current) {
-        finishedRef.current = true;
-        const totalElapsed = Math.round((Date.now() - sessionStartRef.current) / 1000);
-        onFinish(nextAnswers, nextTimes, totalElapsed);
-      }
+      setConfirmSubmitOpen(true);
     } else {
       setCur(cur + 1);
-      setSelected(nextAnswers[cur + 1] ?? -1);
-      setSubmitted(false);
-      setReportMsg('');
     }
   };
 
-  const handleAiExplain = async () => {
-    setExplaining(true);
-    setExplainErr('');
-    try {
-      const text = await onExplainWithAi(q);
-      setLocalAiExp((prev) => ({ ...prev, [q.id]: text }));
-    } catch (err) {
-      setExplainErr(err instanceof Error ? err.message : 'Unable to generate explanation.');
-    } finally {
-      setExplaining(false);
+  const handleJumpTo = (idx: number) => {
+    if (idx === cur) return;
+    recordCurrentQuestionTime();
+    setCur(idx);
+    setConfirmSubmitOpen(false);
+  };
+
+  const handleRequestSubmit = () => {
+    const nextTimes = recordCurrentQuestionTime();
+    if (unansweredCount === 0) {
+      finalizeExam(answers, nextTimes);
+    } else {
+      setConfirmSubmitOpen(true);
+    }
+  };
+
+  const handleReviewSkipped = () => {
+    const firstSkipped = answers.findIndex((a) => a < 0);
+    setConfirmSubmitOpen(false);
+    if (firstSkipped >= 0) {
+      recordCurrentQuestionTime();
+      setCur(firstSkipped);
     }
   };
 
@@ -237,17 +230,20 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     }
   };
 
-  const progressPct = ((cur + (submitted ? 1 : 0)) / questions.length) * 100;
+  const progressPct = ((cur + 1) / questions.length) * 100;
 
   return (
     <div className="screen-in">
       <div
-        className="flex justify-between items-center font-mono-num text-sm pb-3"
+        className="flex justify-between items-center font-mono-num text-sm pb-3 gap-2"
         style={{ borderBottom: '1px solid var(--ink)' }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <span>
             {isMock ? 'MOCK ' : ''}Q {cur + 1}/{questions.length}
+          </span>
+          <span className="text-xs" style={{ color: 'var(--muted)' }}>
+            {answeredCount}/{questions.length} {t.answered}
           </span>
           <button
             type="button"
@@ -258,20 +254,79 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             Quit
           </button>
         </div>
-        <span
-          className="text-lg font-medium"
-          style={{
-            color:
-              settings.timerMinutes > 0 && secondsLeft <= 30 ? 'var(--accent)' : 'var(--ink)',
-          }}
-        >
-          {settings.timerMinutes > 0 ? formatTimer(secondsLeft) : '--:--'}
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setNavigatorOpen(!navigatorOpen)}
+            className={`porikkha-chip ${navigatorOpen ? 'on' : ''}`}
+            aria-label="Toggle question navigator"
+            aria-expanded={navigatorOpen}
+          >
+            <Grid className="w-3.5 h-3.5" />
+            <span>{questions.length}</span>
+          </button>
+          <span
+            className="text-lg font-medium"
+            style={{
+              color:
+                settings.timerMinutes > 0 && secondsLeft <= 30 ? 'var(--accent)' : 'var(--ink)',
+            }}
+          >
+            {settings.timerMinutes > 0 ? formatTimer(secondsLeft) : '--:--'}
+          </span>
+        </div>
       </div>
 
-      <div className="porikkha-bar" style={{ margin: '0 0 18px' }}>
+      <div className="porikkha-bar" style={{ margin: '0 0 16px' }}>
         <i style={{ width: `${progressPct}%` }} />
       </div>
+
+      {navigatorOpen && (
+        <div
+          className="p-3 mb-4 screen-in"
+          style={{
+            border: '1px solid var(--line)',
+            background: 'var(--surface)',
+            borderRadius: '2px',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="porikkha-eyebrow">
+              Jump to question · {answeredCount}/{questions.length} {t.answered}
+            </span>
+            <button
+              type="button"
+              className="porikkha-chip on"
+              onClick={handleRequestSubmit}
+            >
+              {t.submitExam}
+            </button>
+          </div>
+          <div className="grid grid-cols-8 sm:grid-cols-10 gap-1.5">
+            {questions.map((item, idx) => {
+              const isAnswered = answers[idx] >= 0;
+              const isCurrent = idx === cur;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleJumpTo(idx)}
+                  className="font-mono-num text-xs h-8 flex items-center justify-center"
+                  style={{
+                    borderRadius: '2px',
+                    border: isCurrent ? '2px solid var(--accent)' : '1px solid var(--line)',
+                    background: isAnswered ? 'var(--ink)' : 'var(--bg)',
+                    color: isAnswered ? 'var(--bg)' : 'var(--ink)',
+                    fontWeight: isCurrent ? 700 : 500,
+                  }}
+                >
+                  {idx + 1}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="porikkha-eyebrow mb-2">
         {q.subject} · {q.chapter} · {q.source === 'board' ? 'Board' : 'Admission'}
@@ -284,19 +339,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
       <div>
         {q.options.map((opt, i) => {
-          let cls = 'porikkha-opt';
-          if ((!submitted || isMock) && selected === i) cls += ' pick';
-          if (submitted && !isMock) {
-            if (i === q.correctIndex) cls += ' right';
-            else if (i === selected) cls += ' wrong';
-          }
+          const isPicked = selected === i;
           return (
             <button
               key={i}
               type="button"
-              className={cls}
-              disabled={submitted && !isMock}
-              onClick={() => setSelected(i)}
+              className={`porikkha-opt${isPicked ? ' pick' : ''}`}
+              onClick={() => handleSelectOption(i)}
             >
               <span className="bub">{'ABCD'[i]}</span>
               <span className="flex-1 text-left">
@@ -306,55 +355,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           );
         })}
       </div>
-
-      {/* Explanation after answering (hidden in Mock Exam mode until the end) */}
-      {submitted && !isMock && (
-        <div className="mt-5 pt-3 screen-in" style={{ borderTop: '1px solid var(--ink)' }}>
-          {officialExp ? (
-            <>
-              <div className="porikkha-eyebrow mb-1">{t.explanation}</div>
-              <div className="text-sm leading-relaxed">
-                <MathText text={officialExp} />
-              </div>
-            </>
-          ) : aiExp ? (
-            <>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="porikkha-eyebrow">{t.explanation}</span>
-                <span className="porikkha-tag" style={{ color: 'var(--accent)' }}>
-                  AI-generated
-                </span>
-              </div>
-              <div className="text-sm leading-relaxed">
-                <MathText text={aiExp} />
-              </div>
-            </>
-          ) : (
-            <div>
-              {explainErr && (
-                <p className="text-xs mb-2" style={{ color: 'var(--bad)' }}>
-                  {explainErr}
-                </p>
-              )}
-              <button
-                type="button"
-                className="porikkha-btn ghost sm"
-                disabled={explaining || aiExplainRemaining <= 0}
-                onClick={handleAiExplain}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>
-                  {explaining
-                    ? 'Generating explanation...'
-                    : aiExplainRemaining <= 0
-                    ? 'AI explain limit reached today'
-                    : `Explain this (${aiExplainRemaining} left today)`}
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Bookmark + Report action bar on every question */}
       <div className="flex items-center justify-between gap-2 mt-4">
@@ -393,29 +393,90 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         )}
       </div>
 
-      <div className="flex gap-2.5 mt-4">
-        {(!submitted || isMock) && (
-          <button type="button" className="porikkha-btn ghost flex-1" onClick={handleSkip}>
-            {t.skip}
+      <div className="flex gap-2 mt-4">
+        {cur > 0 && (
+          <button type="button" className="porikkha-btn ghost flex-1" onClick={handlePrev}>
+            {t.prev}
           </button>
         )}
+        <button type="button" className="porikkha-btn ghost flex-1" onClick={handleSkip}>
+          {t.skip}
+        </button>
         <button
           type="button"
           className="porikkha-btn flex-1"
-          disabled={(!submitted || isMock) && selected < 0}
-          onClick={handleSubmit}
+          disabled={cur + 1 < questions.length && selected < 0}
+          onClick={handleNext}
         >
-          {isMock
-            ? cur + 1 >= questions.length
-              ? t.finish
-              : t.next
-            : !submitted
-            ? t.submit
-            : cur + 1 >= questions.length
-            ? t.finish
-            : t.next}
+          {cur + 1 >= questions.length ? t.submitExam : t.next}
         </button>
       </div>
+
+      {answeredCount > 0 && cur + 1 < questions.length && (
+        <div className="mt-3 text-center">
+          <button
+            type="button"
+            onClick={handleRequestSubmit}
+            className="text-xs font-mono-num underline py-1"
+            style={{ color: 'var(--muted)' }}
+          >
+            {t.submitExam} ({answeredCount}/{questions.length})
+          </button>
+        </div>
+      )}
+
+      {/* SUBMIT EXAM CONFIRM MODAL (when unanswered questions remain) */}
+      {confirmSubmitOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(20, 19, 15, 0.65)' }}
+        >
+          <div
+            className="w-full max-w-md p-5"
+            style={{
+              background: 'var(--bg)',
+              border: '1px solid var(--ink)',
+              borderRadius: '2px',
+            }}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="porikkha-h2">{t.submitExamTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setConfirmSubmitOpen(false)}
+                className="p-2"
+                aria-label="Close submit confirmation"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
+              {answeredCount} of {questions.length} {t.answered}. {unansweredCount}{' '}
+              {unansweredCount === 1 ? 'question is' : 'questions are'} skipped. Submit now to see
+              your score, correct/wrong count, and explanations.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="porikkha-btn ghost flex-1"
+                onClick={handleReviewSkipped}
+              >
+                {t.reviewSkipped}
+              </button>
+              <button
+                type="button"
+                className="porikkha-btn flex-1"
+                onClick={() => {
+                  setConfirmSubmitOpen(false);
+                  finalizeExam(answers, timesSpent);
+                }}
+              >
+                {t.submitExam}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* BOOKMARK NOTE MODAL */}
       {noteOpen && (

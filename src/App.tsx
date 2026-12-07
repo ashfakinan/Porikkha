@@ -905,7 +905,6 @@ export default function App() {
             questions={activePractice.questions}
             settings={activePractice.settings}
             bookmarksMap={bookmarksMap}
-            aiExplainRemaining={aiExplainRemaining}
             initialIndex={activePractice.index}
             initialAnswers={activePractice.answers}
             initialTimes={activePractice.times}
@@ -913,7 +912,6 @@ export default function App() {
             onProgressSave={handleSaveDraft}
             onFinish={handleFinishPractice}
             onToggleBookmark={handleToggleBookmark}
-            onExplainWithAi={handleExplainWithAi}
             onReportQuestion={async (q, reason: ReportReason, note: string) => {
               if (!user) {
                 await handleSignIn();

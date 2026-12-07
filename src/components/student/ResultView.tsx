@@ -55,8 +55,24 @@ export const ResultView: React.FC<ResultViewProps> = ({
   const mins = Math.floor(timeTakenSec / 60);
   const secs = timeTakenSec % 60;
   const [explainingId, setExplainingId] = useState<string | null>(null);
+  const [explainErrs, setExplainErrs] = useState<Record<string, string>>({});
   const [localAiExp, setLocalAiExp] = useState<Record<string, string>>({});
   const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'correct' | 'skipped'>('all');
+
+  const accuracyPct =
+    questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+
+  const reviewedItems = useMemo(() => {
+    return questions
+      .map((q, idx) => {
+        const picked = answers[idx] ?? -1;
+        const status: 'correct' | 'wrong' | 'skipped' =
+          picked === -1 ? 'skipped' : picked === q.correctIndex ? 'correct' : 'wrong';
+        return { q, idx, picked, status };
+      })
+      .filter((item) => reviewFilter === 'all' || item.status === reviewFilter);
+  }, [questions, answers, reviewFilter]);
 
   const subjectBreakdown = useMemo(() => {
     return SUBJECTS.map((subj) => {
@@ -109,7 +125,9 @@ export const ResultView: React.FC<ResultViewProps> = ({
       </div>
 
       <p className="text-sm" style={{ color: 'var(--muted)' }}>
-        You got {correctCount} of {questions.length} right
+        You got <strong style={{ color: 'var(--ok)' }}>{correctCount}</strong> right and{' '}
+        <strong style={{ color: 'var(--bad)' }}>{wrongCount}</strong> wrong out of{' '}
+        {questions.length} ({accuracyPct}% accuracy)
         {settings.negativeMarking ? ', with −0.25 per wrong answer' : ''} · Time taken{' '}
         <span className="font-mono-num">
           {mins}m {secs}s
@@ -184,153 +202,211 @@ export const ResultView: React.FC<ResultViewProps> = ({
       </div>
 
       <hr className="porikkha-rule" />
-      <div className="porikkha-eyebrow mb-3">{t.reviewAnswers}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="porikkha-eyebrow">
+          {t.reviewAnswers} &amp; {t.explanation}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: 'all', label: `${t.all} (${questions.length})` },
+              { id: 'wrong', label: `${t.wrong} (${wrongCount})` },
+              { id: 'correct', label: `${t.correct} (${correctCount})` },
+              { id: 'skipped', label: `${t.skipped} (${skippedCount})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className={`porikkha-chip ${reviewFilter === f.id ? 'on' : ''}`}
+              onClick={() => setReviewFilter(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="space-y-4">
-        {questions.map((q, idx) => {
-          const picked = answers[idx] ?? -1;
-          const isSkipped = picked === -1;
-          const isRight = picked === q.correctIndex;
-          const officialExp = q.explanation?.trim() || '';
-          const aiExp = localAiExp[q.id] || q.aiExplanation?.trim() || '';
-          const savedBm = bookmarksMap.get(q.id);
+        {reviewedItems.length === 0 ? (
+          <p className="text-sm py-4" style={{ color: 'var(--muted)' }}>
+            No questions in this filter.
+          </p>
+        ) : (
+          reviewedItems.map(({ q, idx, picked, status }) => {
+            const isSkipped = status === 'skipped';
+            const isRight = status === 'correct';
+            const officialExp = q.explanation?.trim() || '';
+            const aiExp = localAiExp[q.id] || q.aiExplanation?.trim() || '';
+            const savedBm = bookmarksMap.get(q.id);
+            const explainErr = explainErrs[q.id];
 
-          return (
-            <div
-              key={q.id}
-              className="p-4"
-              style={{
-                border: '1px solid var(--line)',
-                background: 'var(--surface)',
-                borderRadius: '2px',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="porikkha-eyebrow">
-                  Q {idx + 1} · {q.subject} · {q.chapter}
-                </span>
-                <span
-                  className="porikkha-tag"
-                  style={{
-                    color: isSkipped
-                      ? 'var(--muted)'
-                      : isRight
-                      ? 'var(--ok)'
-                      : 'var(--bad)',
-                  }}
-                >
-                  {isSkipped ? 'Skipped' : isRight ? 'Correct' : 'Wrong'}
-                </span>
-              </div>
-
-              <div className="font-medium mb-3">
-                <MathText text={q.question} />
-              </div>
-
-              <div className="space-y-1.5 text-sm">
-                {q.options.map((opt, optIdx) => {
-                  const isCorrectOpt = optIdx === q.correctIndex;
-                  const isUserWrong = optIdx === picked && !isRight;
-                  return (
-                    <div
-                      key={optIdx}
-                      className="flex items-start gap-2 px-2 py-1"
-                      style={{
-                        borderLeft: isCorrectOpt
-                          ? '3px solid var(--ok)'
-                          : isUserWrong
-                          ? '3px solid var(--bad)'
-                          : '3px solid transparent',
-                        color: isCorrectOpt
-                          ? 'var(--ok)'
-                          : isUserWrong
-                          ? 'var(--bad)'
-                          : 'var(--muted)',
-                        fontWeight: isCorrectOpt ? 600 : 400,
-                      }}
-                    >
-                      <span className="font-mono-num">{'ABCD'[optIdx]}.</span>
-                      <span>
-                        <MathText text={opt} />
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {officialExp ? (
-                <div
-                  className="mt-3 pt-2 text-xs leading-relaxed"
-                  style={{ borderTop: '1px solid var(--line)', color: 'var(--muted)' }}
-                >
-                  <strong style={{ color: 'var(--ink)' }}>Explanation: </strong>
-                  <MathText text={officialExp} />
-                </div>
-              ) : aiExp ? (
-                <div
-                  className="mt-3 pt-2 text-xs leading-relaxed"
-                  style={{ borderTop: '1px solid var(--line)', color: 'var(--muted)' }}
-                >
-                  <span className="porikkha-tag mr-2" style={{ color: 'var(--accent)' }}>
-                    AI-generated
+            return (
+              <div
+                key={q.id}
+                className="p-4"
+                style={{
+                  border: '1px solid var(--line)',
+                  background: 'var(--surface)',
+                  borderRadius: '2px',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="porikkha-eyebrow">
+                    Q {idx + 1} · {q.subject} · {q.chapter}
                   </span>
-                  <MathText text={aiExp} />
-                </div>
-              ) : (
-                <div className="mt-3 pt-2" style={{ borderTop: '1px solid var(--line)' }}>
-                  <button
-                    type="button"
-                    className="porikkha-chip"
-                    disabled={explainingId === q.id || aiExplainRemaining <= 0}
-                    onClick={async () => {
-                      setExplainingId(q.id);
-                      try {
-                        const txt = await onExplainWithAi(q);
-                        setLocalAiExp((prev) => ({ ...prev, [q.id]: txt }));
-                      } finally {
-                        setExplainingId(null);
-                      }
+                  <span
+                    className="porikkha-tag"
+                    style={{
+                      color: isSkipped
+                        ? 'var(--muted)'
+                        : isRight
+                        ? 'var(--ok)'
+                        : 'var(--bad)',
                     }}
                   >
-                    <Sparkles className="w-3 h-3" />
-                    <span>
-                      {explainingId === q.id ? 'Explaining...' : 'Explain this'}
+                    {isSkipped ? t.skipped : isRight ? t.correct : t.wrong}
+                  </span>
+                </div>
+
+                <div className="font-medium mb-3">
+                  <MathText text={q.question} />
+                </div>
+
+                <div className="space-y-1.5 text-sm">
+                  {q.options.map((opt, optIdx) => {
+                    const isCorrectOpt = optIdx === q.correctIndex;
+                    const isUserWrong = optIdx === picked && !isRight;
+                    return (
+                      <div
+                        key={optIdx}
+                        className="flex items-start gap-2 px-2 py-1"
+                        style={{
+                          borderLeft: isCorrectOpt
+                            ? '3px solid var(--ok)'
+                            : isUserWrong
+                            ? '3px solid var(--bad)'
+                            : '3px solid transparent',
+                          color: isCorrectOpt
+                            ? 'var(--ok)'
+                            : isUserWrong
+                            ? 'var(--bad)'
+                            : 'var(--muted)',
+                          fontWeight: isCorrectOpt ? 600 : 400,
+                        }}
+                      >
+                        <span className="font-mono-num">{'ABCD'[optIdx]}.</span>
+                        <span>
+                          <MathText text={opt} />
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-2.5 text-xs font-mono-num flex flex-wrap gap-3" style={{ color: 'var(--muted)' }}>
+                  <span>
+                    {t.yourAnswer}:{' '}
+                    <strong style={{ color: isSkipped ? 'var(--muted)' : isRight ? 'var(--ok)' : 'var(--bad)' }}>
+                      {isSkipped ? t.skipped : 'ABCD'[picked]}
+                    </strong>
+                  </span>
+                  <span>
+                    {t.correctAnswer}:{' '}
+                    <strong style={{ color: 'var(--ok)' }}>{'ABCD'[q.correctIndex]}</strong>
+                  </span>
+                </div>
+
+                {officialExp ? (
+                  <div
+                    className="mt-3 pt-2 text-xs leading-relaxed"
+                    style={{ borderTop: '1px solid var(--line)', color: 'var(--muted)' }}
+                  >
+                    <strong style={{ color: 'var(--ink)' }}>{t.explanation}: </strong>
+                    <MathText text={officialExp} />
+                  </div>
+                ) : aiExp ? (
+                  <div
+                    className="mt-3 pt-2 text-xs leading-relaxed"
+                    style={{ borderTop: '1px solid var(--line)', color: 'var(--muted)' }}
+                  >
+                    <span className="porikkha-tag mr-2" style={{ color: 'var(--accent)' }}>
+                      AI-generated
                     </span>
+                    <MathText text={aiExp} />
+                  </div>
+                ) : (
+                  <div className="mt-3 pt-2" style={{ borderTop: '1px solid var(--line)' }}>
+                    {explainErr && (
+                      <p className="text-xs mb-2" style={{ color: 'var(--bad)' }}>
+                        {explainErr}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="porikkha-chip"
+                      disabled={explainingId === q.id || aiExplainRemaining <= 0}
+                      onClick={async () => {
+                        setExplainingId(q.id);
+                        setExplainErrs((prev) => ({ ...prev, [q.id]: '' }));
+                        try {
+                          const txt = await onExplainWithAi(q);
+                          setLocalAiExp((prev) => ({ ...prev, [q.id]: txt }));
+                        } catch (err) {
+                          setExplainErrs((prev) => ({
+                            ...prev,
+                            [q.id]:
+                              err instanceof Error ? err.message : 'Unable to generate explanation.',
+                          }));
+                        } finally {
+                          setExplainingId(null);
+                        }
+                      }}
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>
+                        {explainingId === q.id
+                          ? 'Explaining...'
+                          : aiExplainRemaining <= 0
+                          ? 'AI explain limit reached today'
+                          : `Explain this (${aiExplainRemaining} left today)`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-3 mt-3 text-xs font-mono-num">
+                  <button
+                    type="button"
+                    onClick={() => onToggleBookmark(q, savedBm?.note || '')}
+                    className="inline-flex items-center gap-1"
+                    style={{ color: savedBm ? 'var(--accent)' : 'var(--muted)' }}
+                  >
+                    {savedBm ? (
+                      <BookmarkCheck className="w-3.5 h-3.5" />
+                    ) : (
+                      <Bookmark className="w-3.5 h-3.5" />
+                    )}
+                    <span>{savedBm ? 'Saved' : 'Save'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={reportedIds.has(q.id)}
+                    onClick={async () => {
+                      await onReportQuestion(q, 'Wrong answer key', 'Reported from review');
+                      setReportedIds((prev) => new Set(prev).add(q.id));
+                    }}
+                    className="inline-flex items-center gap-1"
+                    style={{ color: 'var(--muted)' }}
+                  >
+                    <Flag className="w-3.5 h-3.5" />
+                    <span>{reportedIds.has(q.id) ? 'Reported' : 'Report'}</span>
                   </button>
                 </div>
-              )}
-
-              <div className="flex items-center gap-3 mt-3 text-xs font-mono-num">
-                <button
-                  type="button"
-                  onClick={() => onToggleBookmark(q, savedBm?.note || '')}
-                  className="inline-flex items-center gap-1"
-                  style={{ color: savedBm ? 'var(--accent)' : 'var(--muted)' }}
-                >
-                  {savedBm ? (
-                    <BookmarkCheck className="w-3.5 h-3.5" />
-                  ) : (
-                    <Bookmark className="w-3.5 h-3.5" />
-                  )}
-                  <span>{savedBm ? 'Saved' : 'Save'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={reportedIds.has(q.id)}
-                  onClick={async () => {
-                    await onReportQuestion(q, 'Wrong answer key', 'Reported from review');
-                    setReportedIds((prev) => new Set(prev).add(q.id));
-                  }}
-                  className="inline-flex items-center gap-1"
-                  style={{ color: 'var(--muted)' }}
-                >
-                  <Flag className="w-3.5 h-3.5" />
-                  <span>{reportedIds.has(q.id) ? 'Reported' : 'Report'}</span>
-                </button>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );

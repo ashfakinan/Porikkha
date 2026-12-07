@@ -14,8 +14,7 @@ service cloud.firestore {
 
     // =========================================================================
     // ADMIN CONFIGURATION IN SECURITY RULES
-    // Replace 'REPLACE_WITH_YOUR_ADMIN_UID' below with your Firebase Auth UID
-    // (you can copy your UID from the Profile tab after signing in with Google).
+    // Strictly restricted to verified Google account ashfakinan26@gmail.com.
     // =========================================================================
     function isSignedIn() {
       return request.auth != null;
@@ -30,11 +29,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerified() && (
-        request.auth.uid == 'REPLACE_WITH_YOUR_ADMIN_UID' ||
-        (request.auth.token.email == 'ashfakinan60@gmail.com' && request.auth.token.email_verified == true) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerified()
+        && request.auth.token.email == 'ashfakinan26@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     function isValidId(id) {
@@ -243,8 +240,7 @@ service cloud.firestore {
     }
 
     match /admins/{uid} {
-      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
-      allow list, write: if false;
+      allow read, write: if false;
     }
 
     match /users/{uid} {

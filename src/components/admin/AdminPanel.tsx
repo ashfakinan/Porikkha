@@ -17,6 +17,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../config/firebase';
+import { isAdminUser } from '../../config/admin';
 import {
   SUBJECTS,
   type Question,
@@ -258,6 +259,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       handleFirestoreError(error, OperationType.UPDATE, `reports/${reportId}`);
     }
   };
+
+  if (!isAdminUser(user)) {
+    return null;
+  }
 
   return (
     <div className="admin-shell">

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -46,6 +47,7 @@ function checkServerRateLimit(uid: string, kind: 'advice' | 'explain', maxPerDay
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   app.use(express.json({ limit: '512kb' }));
 
   // Health check
@@ -211,7 +213,12 @@ Write a crisp 2-4 sentence explanation in ${targetLang}. Wrap mathematical formu
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: { server: httpServer },
+        allowedHosts: true,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -228,7 +235,7 @@ Write a crisp 2-4 sentence explanation in ${targetLang}. Wrap mathematical formu
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Porikkha server listening on http://0.0.0.0:${PORT}`);
   });
 }

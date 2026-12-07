@@ -1,7 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { BookOpen, Home, Swords, Target, User as UserIcon } from 'lucide-react';
-import { isAdminUser } from './config/admin';
+import { ADMIN_EMAIL, isAdminUser } from './config/admin';
 import { auth, googleProvider, testConnection } from './config/firebase';
 import {
   awardBattleXp,
@@ -276,15 +276,7 @@ export default function App() {
   }, [loadUserData]);
 
   const adminAllowed = isAdminUser(user);
-
-  // Enforce /admin route guard
-  useEffect(() => {
-    if (!authReady) return;
-    if (pathname === '/admin' && !adminAllowed) {
-      window.history.replaceState({}, '', '/');
-      setPathname('/');
-    }
-  }, [authReady, pathname, adminAllowed]);
+  const isAdminRoute = pathname === '/admin' || pathname === '/admin/';
 
   const handleSignIn = async () => {
     setAuthError('');
@@ -295,10 +287,20 @@ export default function App() {
     }
   };
 
+  const handleSwitchAdminAccount = async () => {
+    setAuthError('');
+    try {
+      await signOut(auth);
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed');
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut(auth);
     setScreen('home');
-    if (pathname === '/admin') navigatePath('/');
+    if (isAdminRoute) navigatePath('/');
   };
 
   const reloadAllData = async () => {
@@ -617,8 +619,8 @@ export default function App() {
     }
   };
 
-  // RENDER /admin ROUTE
-  if (pathname === '/admin') {
+  // RENDER /admin ROUTE WITH STRICT GATE
+  if (isAdminRoute) {
     if (!authReady) {
       return (
         <div className="min-h-screen flex items-center justify-center font-mono-num text-sm">
@@ -626,9 +628,82 @@ export default function App() {
         </div>
       );
     }
-    if (!user || !adminAllowed) {
-      return null;
+
+    if (!user) {
+      return (
+        <div className="porikkha-shell">
+          <OfflineIndicator />
+          <main className="px-5 py-12">
+            <div className="porikkha-eyebrow">Restricted Access</div>
+            <h1 className="porikkha-h1 mt-1">Porikkha Admin</h1>
+            <div className="porikkha-cont mt-5">
+              <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
+                Sign in with the authorized administrator Google account (
+                <span className="font-mono-num">{ADMIN_EMAIL}</span>) to continue.
+              </p>
+              {authError && (
+                <p className="text-xs mb-3" style={{ color: 'var(--bad)' }}>
+                  {authError}
+                </p>
+              )}
+              <button type="button" className="porikkha-btn" onClick={handleSignIn}>
+                Continue with Google
+              </button>
+              <button
+                type="button"
+                className="porikkha-btn ghost mt-2.5"
+                onClick={() => navigatePath('/')}
+              >
+                Return to student app
+              </button>
+            </div>
+          </main>
+        </div>
+      );
     }
+
+    if (!adminAllowed) {
+      return (
+        <div className="porikkha-shell">
+          <OfflineIndicator />
+          <main className="px-5 py-12">
+            <div className="porikkha-eyebrow" style={{ color: 'var(--bad)' }}>
+              Access Denied · 403
+            </div>
+            <h1 className="porikkha-h1 mt-1">Unauthorized Account</h1>
+            <div className="porikkha-cont mt-5">
+              <p className="text-sm mb-2">
+                Signed in as <span className="font-mono-num font-semibold">{user.email}</span>.
+              </p>
+              <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>
+                Only <span className="font-mono-num">{ADMIN_EMAIL}</span> is permitted to access
+                the Porikkha admin panel.
+              </p>
+              {authError && (
+                <p className="text-xs mb-3" style={{ color: 'var(--bad)' }}>
+                  {authError}
+                </p>
+              )}
+              <button
+                type="button"
+                className="porikkha-btn"
+                onClick={handleSwitchAdminAccount}
+              >
+                Switch Google account
+              </button>
+              <button
+                type="button"
+                className="porikkha-btn ghost mt-2.5"
+                onClick={() => navigatePath('/')}
+              >
+                Return to student app
+              </button>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
     return (
       <>
         <OfflineIndicator />

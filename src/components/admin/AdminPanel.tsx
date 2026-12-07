@@ -1,16 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BarChart2,
   FileText,
   Flag,
+  RotateCcw,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   collection,
-  deleteDoc,
   doc,
   serverTimestamp,
   updateDoc,
@@ -47,6 +48,89 @@ interface AdminPanelProps {
 
 type AdminTab = 'dash' | 'upload' | 'bank' | 'reports';
 
+interface RollbackQuestionSnapshot {
+  id: string;
+  subject: Subject;
+  chapter: string;
+  source: QuestionSource;
+  examName: string;
+  year: string;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanation: string;
+  aiExplanation?: string;
+  questionHash: string;
+}
+
+type RollbackEntry =
+  | {
+      id: string;
+      type: 'delete';
+      label: string;
+      createdAtMs: number;
+      questions: RollbackQuestionSnapshot[];
+    }
+  | {
+      id: string;
+      type: 'upload';
+      label: string;
+      createdAtMs: number;
+      questionIds: string[];
+    };
+
+const ROLLBACK_STORAGE_KEY = 'porikkha_admin_rollback_v1';
+const MAX_ROLLBACK_ENTRIES = 6;
+
+function loadRollbackStack(): RollbackEntry[] {
+  try {
+    const raw = localStorage.getItem(ROLLBACK_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, MAX_ROLLBACK_ENTRIES) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistRollbackStack(entries: RollbackEntry[]): void {
+  let candidate = entries.slice(0, MAX_ROLLBACK_ENTRIES);
+  while (candidate.length >= 0) {
+    try {
+      localStorage.setItem(ROLLBACK_STORAGE_KEY, JSON.stringify(candidate));
+      return;
+    } catch {
+      if (candidate.length === 0) return;
+      candidate = candidate.slice(0, candidate.length - 1);
+    }
+  }
+}
+
+function toSnapshot(q: Question): RollbackQuestionSnapshot {
+  return {
+    id: q.id,
+    subject: q.subject,
+    chapter: q.chapter || 'General',
+    source: q.source === 'admission' ? 'admission' : 'board',
+    examName: q.examName || '',
+    year: q.year || '',
+    question: q.question,
+    options: [
+      q.options[0] || '-',
+      q.options[1] || '-',
+      q.options[2] || '-',
+      q.options[3] || '-',
+    ],
+    correctIndex: Math.min(3, Math.max(0, Number(q.correctIndex) || 0)),
+    explanation: q.explanation || '',
+    ...(q.aiExplanation ? { aiExplanation: q.aiExplanation } : {}),
+    questionHash:
+      q.questionHash && q.questionHash.length >= 8
+        ? q.questionHash
+        : hashQuestionText(q.question),
+  };
+}
+
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   user,
   questions,
@@ -71,10 +155,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [savingBatch, setSavingBatch] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
-  // Bank filter state
+  // Bank filter & bulk state
   const [searchQ, setSearchQ] = useState('');
   const [bankSubject, setBankSubject] = useState<'All' | Subject>('All');
+  const [bankChapter, setBankChapter] = useState<string>('All');
+  const [bankSource, setBankSource] = useState<'All' | QuestionSource>('All');
   const [bankExp, setBankExp] = useState<'Any' | 'Has explanation' | 'Missing'>('Any');
+  const [bankLimit, setBankLimit] = useState(100);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [confirmSingleDeleteId, setConfirmSingleDeleteId] = useState<string | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bankError, setBankError] = useState('');
+
+  // Rollback state
+  const [rollbackStack, setRollbackStack] = useState<RollbackEntry[]>(() => loadRollbackStack());
+  const [rollingBackId, setRollingBackId] = useState<string | null>(null);
+  const [activeBannerId, setActiveBannerId] = useState<string | null>(null);
 
   // Edit modal state
   const [editingQ, setEditingQ] = useState<Question | null>(null);
@@ -83,6 +180,32 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const showToast = (msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg(''), 2600);
+  };
+
+  const pushRollbackEntry = (entry: RollbackEntry) => {
+    setRollbackStack((prev) => {
+      const next = [entry, ...prev].slice(0, MAX_ROLLBACK_ENTRIES);
+      persistRollbackStack(next);
+      return next;
+    });
+    setActiveBannerId(entry.id);
+  };
+
+  const removeRollbackEntry = (entryId: string, extraEntry?: RollbackEntry) => {
+    setRollbackStack((prev) => {
+      const filtered = prev.filter((e) => e.id !== entryId);
+      const next = (extraEntry ? [extraEntry, ...filtered] : filtered).slice(
+        0,
+        MAX_ROLLBACK_ENTRIES
+      );
+      persistRollbackStack(next);
+      return next;
+    });
+    if (extraEntry) {
+      setActiveBannerId(extraEntry.id);
+    } else if (activeBannerId === entryId) {
+      setActiveBannerId(null);
+    }
   };
 
   const existingHashes = useMemo(
@@ -177,16 +300,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     if (readyItems.length === 0) return;
     setSavingBatch(true);
     setUploadError('');
+    const committedIds: string[] = [];
+    const safeChapter = (chapter.trim() || 'General').slice(0, 120);
+    const safeExam = examName.trim().slice(0, 120);
+    const safeYear = year.trim().slice(0, 20);
     try {
-      const safeChapter = (chapter.trim() || 'General').slice(0, 120);
-      const safeExam = examName.trim().slice(0, 120);
-      const safeYear = year.trim().slice(0, 20);
       // Firestore batches support up to 500 writes per batch
       for (let i = 0; i < readyItems.length; i += 400) {
         const chunk = readyItems.slice(i, i + 400);
         const batch = writeBatch(db);
+        const chunkIds: string[] = [];
         chunk.forEach((item) => {
           const ref = doc(collection(db, 'questions'));
+          chunkIds.push(ref.id);
           batch.set(ref, {
             subject,
             chapter: safeChapter,
@@ -202,12 +328,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           });
         });
         await batch.commit();
+        committedIds.push(...chunkIds);
       }
-      showToast(`${readyItems.length} questions saved to ${subject} · ${safeChapter}`);
+      pushRollbackEntry({
+        id: `rb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        type: 'upload',
+        label: `Uploaded ${committedIds.length} Qs · ${subject} · ${safeChapter}`,
+        createdAtMs: Date.now(),
+        questionIds: committedIds,
+      });
+      showToast(`${committedIds.length} questions saved to ${subject} · ${safeChapter}`);
       setParsed([]);
       setRawHtmlFiles([]);
       await onReloadData();
     } catch (error) {
+      if (committedIds.length > 0) {
+        pushRollbackEntry({
+          id: `rb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          type: 'upload',
+          label: `Partial upload (${committedIds.length} Qs) · ${subject} · ${safeChapter}`,
+          createdAtMs: Date.now(),
+          questionIds: committedIds,
+        });
+      }
       try {
         handleFirestoreError(error, OperationType.WRITE, 'questions');
       } catch (wrapped) {
@@ -222,30 +365,260 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
+  const chapterOptions = useMemo(() => {
+    const set = new Set<string>();
+    questions.forEach((q) => {
+      if (bankSubject === 'All' || q.subject === bankSubject) {
+        set.add(q.chapter || 'General');
+      }
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [questions, bankSubject]);
+
+  useEffect(() => {
+    if (bankChapter !== 'All' && !chapterOptions.includes(bankChapter)) {
+      setBankChapter('All');
+    }
+  }, [bankChapter, chapterOptions]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (questionMap.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
+    });
+  }, [questionMap]);
+
   const filteredBank = useMemo(() => {
     const qLower = searchQ.toLowerCase();
     return questions.filter((item) => {
-      if (qLower && !item.question.toLowerCase().includes(qLower) && !item.chapter.toLowerCase().includes(qLower)) {
+      if (
+        qLower &&
+        !item.question.toLowerCase().includes(qLower) &&
+        !item.chapter.toLowerCase().includes(qLower)
+      ) {
         return false;
       }
       if (bankSubject !== 'All' && item.subject !== bankSubject) return false;
+      if (bankChapter !== 'All' && (item.chapter || 'General') !== bankChapter) return false;
+      if (bankSource !== 'All' && item.source !== bankSource) return false;
       const hasExp = !!item.explanation && item.explanation.trim().length > 0;
       if (bankExp === 'Has explanation' && !hasExp) return false;
       if (bankExp === 'Missing' && hasExp) return false;
       return true;
     });
-  }, [questions, searchQ, bankSubject, bankExp]);
+  }, [questions, searchQ, bankSubject, bankChapter, bankSource, bankExp]);
 
-  const handleDeleteQuestion = async (id: string) => {
-    if (!window.confirm('Delete this question permanently?')) return;
+  const displayedBank = useMemo(
+    () => filteredBank.slice(0, bankLimit),
+    [filteredBank, bankLimit]
+  );
+
+  const allDisplayedSelected =
+    displayedBank.length > 0 && displayedBank.every((q) => selectedIds.has(q.id));
+
+  const toggleSelectRow = (id: string) => {
+    setConfirmBulkDelete(false);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectDisplayed = () => {
+    setConfirmBulkDelete(false);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allDisplayedSelected) {
+        displayedBank.forEach((q) => next.delete(q.id));
+      } else {
+        displayedBank.forEach((q) => next.add(q.id));
+      }
+      return next;
+    });
+  };
+
+  const selectAllMatching = () => {
+    setConfirmBulkDelete(false);
+    setSelectedIds(new Set(filteredBank.map((q) => q.id)));
+  };
+
+  const deleteQuestionsByIds = async (ids: string[], reasonLabel?: string) => {
+    if (ids.length === 0) return;
+    setBulkDeleting(true);
+    setBankError('');
+    const targetSnapshots = ids
+      .map((id) => questionMap.get(id))
+      .filter((q): q is Question => !!q)
+      .map(toSnapshot);
+    const snapshotMap = new Map(targetSnapshots.map((s) => [s.id, s]));
+    const deletedSnapshots: RollbackQuestionSnapshot[] = [];
+
     try {
-      await deleteDoc(doc(db, 'questions', id));
-      showToast('Question deleted');
+      for (let i = 0; i < ids.length; i += 400) {
+        const chunk = ids.slice(i, i + 400);
+        const batch = writeBatch(db);
+        chunk.forEach((id) => {
+          batch.delete(doc(db, 'questions', id));
+        });
+        await batch.commit();
+        chunk.forEach((id) => {
+          const snap = snapshotMap.get(id);
+          if (snap) deletedSnapshots.push(snap);
+        });
+      }
+
+      if (deletedSnapshots.length > 0) {
+        pushRollbackEntry({
+          id: `rb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          type: 'delete',
+          label:
+            reasonLabel ||
+            `Deleted ${deletedSnapshots.length} question${deletedSnapshots.length === 1 ? '' : 's'}`,
+          createdAtMs: Date.now(),
+          questions: deletedSnapshots,
+        });
+      }
+
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+      setConfirmBulkDelete(false);
+      setConfirmSingleDeleteId(null);
+      showToast(
+        `${ids.length} question${ids.length === 1 ? '' : 's'} deleted (rollback available)`
+      );
       await onReloadData();
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `questions/${id}`);
+      if (deletedSnapshots.length > 0) {
+        pushRollbackEntry({
+          id: `rb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          type: 'delete',
+          label: `Partial delete (${deletedSnapshots.length} Qs)`,
+          createdAtMs: Date.now(),
+          questions: deletedSnapshots,
+        });
+      }
+      try {
+        handleFirestoreError(error, OperationType.DELETE, 'questions');
+      } catch (wrapped) {
+        setBankError(
+          wrapped instanceof Error
+            ? wrapped.message
+            : 'Failed to delete selected questions.'
+        );
+      }
+    } finally {
+      setBulkDeleting(false);
     }
   };
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    await deleteQuestionsByIds(ids, `Bulk deleted ${ids.length} Qs`);
+  };
+
+  const handleDeleteQuestion = async (id: string) => {
+    await deleteQuestionsByIds([id], 'Deleted 1 question');
+  };
+
+  const handleRollback = async (entry: RollbackEntry) => {
+    setRollingBackId(entry.id);
+    setBankError('');
+    setUploadError('');
+    try {
+      if (entry.type === 'upload') {
+        const existingSnapshots = entry.questionIds
+          .map((id) => questionMap.get(id))
+          .filter((q): q is Question => !!q)
+          .map(toSnapshot);
+
+        for (let i = 0; i < entry.questionIds.length; i += 400) {
+          const chunk = entry.questionIds.slice(i, i + 400);
+          const batch = writeBatch(db);
+          chunk.forEach((id) => {
+            batch.delete(doc(db, 'questions', id));
+          });
+          await batch.commit();
+        }
+
+        const undoRollbackEntry: RollbackEntry | undefined =
+          existingSnapshots.length > 0
+            ? {
+                id: `rb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                type: 'delete',
+                label: `Rolled back upload (${existingSnapshots.length} Qs)`,
+                createdAtMs: Date.now(),
+                questions: existingSnapshots,
+              }
+            : undefined;
+
+        removeRollbackEntry(entry.id, undoRollbackEntry);
+        showToast(`Rolled back upload (${entry.questionIds.length} questions removed)`);
+        await onReloadData();
+      } else {
+        for (let i = 0; i < entry.questions.length; i += 400) {
+          const chunk = entry.questions.slice(i, i + 400);
+          const batch = writeBatch(db);
+          chunk.forEach((snap) => {
+            const validId = /^[a-zA-Z0-9_\-]+$/.test(snap.id) && snap.id.length <= 128;
+            const ref = validId
+              ? doc(db, 'questions', snap.id)
+              : doc(collection(db, 'questions'));
+            const payload: Record<string, unknown> = {
+              subject: snap.subject,
+              chapter: (snap.chapter || 'General').slice(0, 120),
+              source: snap.source === 'admission' ? 'admission' : 'board',
+              examName: (snap.examName || '').slice(0, 120),
+              year: (snap.year || '').slice(0, 20),
+              question: (snap.question || '-').slice(0, 4000),
+              options: snap.options.slice(0, 4).map((o) => (o || '-').slice(0, 1000)),
+              correctIndex: Math.min(3, Math.max(0, Number(snap.correctIndex) || 0)),
+              explanation: (snap.explanation || '').slice(0, 4000),
+              questionHash:
+                snap.questionHash && snap.questionHash.length >= 8
+                  ? snap.questionHash.slice(0, 128)
+                  : hashQuestionText(snap.question),
+              createdAt: serverTimestamp(),
+            };
+            if (snap.aiExplanation && snap.aiExplanation.trim().length > 0) {
+              payload.aiExplanation = snap.aiExplanation.slice(0, 4000);
+            }
+            batch.set(ref, payload);
+          });
+          await batch.commit();
+        }
+        removeRollbackEntry(entry.id);
+        showToast(
+          `Restored ${entry.questions.length} question${entry.questions.length === 1 ? '' : 's'}`
+        );
+        await onReloadData();
+      }
+    } catch (error) {
+      try {
+        handleFirestoreError(error, OperationType.WRITE, 'questions');
+      } catch (wrapped) {
+        const msg =
+          wrapped instanceof Error ? wrapped.message : 'Rollback failed. Please try again.';
+        setBankError(msg);
+        setUploadError(msg);
+      }
+    } finally {
+      setRollingBackId(null);
+    }
+  };
+
+  const activeBannerEntry = useMemo(
+    () => rollbackStack.find((e) => e.id === activeBannerId) || null,
+    [rollbackStack, activeBannerId]
+  );
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -378,6 +751,49 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {dark ? 'Light' : 'Dark'}
           </button>
         </div>
+
+        {activeBannerEntry && (tab === 'upload' || tab === 'bank') && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 mb-4"
+            style={{
+              border: '1px solid var(--ink)',
+              background: 'var(--surface)',
+              borderRadius: '2px',
+            }}
+          >
+            <div className="text-sm">
+              <span className="font-mono-num text-xs uppercase mr-2" style={{ color: 'var(--accent)' }}>
+                {activeBannerEntry.type === 'delete' ? 'Deleted' : 'Saved'}
+              </span>
+              <span>{activeBannerEntry.label}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="porikkha-btn sm"
+                disabled={rollingBackId !== null || bulkDeleting}
+                onClick={() => handleRollback(activeBannerEntry)}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>
+                  {rollingBackId === activeBannerEntry.id
+                    ? 'Rolling back...'
+                    : activeBannerEntry.type === 'delete'
+                    ? `Rollback (Restore ${activeBannerEntry.questions.length})`
+                    : `Rollback upload (${activeBannerEntry.questionIds.length})`}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="porikkha-chip"
+                onClick={() => setActiveBannerId(null)}
+                aria-label="Dismiss rollback banner"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* OVERVIEW */}
         {tab === 'dash' && (
@@ -744,6 +1160,79 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 Clear
               </button>
             </div>
+
+            {rollbackStack.length > 0 && (
+              <details className="mt-6">
+                <summary className="font-mono-num text-xs cursor-pointer py-2">
+                  Rollback history ({rollbackStack.length})
+                </summary>
+                <div
+                  className="mt-2"
+                  style={{
+                    border: '1px solid var(--line)',
+                    background: 'var(--surface)',
+                    borderRadius: '2px',
+                  }}
+                >
+                  {rollbackStack.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
+                      style={{ borderBottom: '1px solid var(--line)' }}
+                    >
+                      <div>
+                        <span
+                          className="porikkha-tag mr-2"
+                          style={{
+                            color: entry.type === 'delete' ? 'var(--bad)' : 'var(--ok)',
+                          }}
+                        >
+                          {entry.type === 'delete' ? 'Deleted' : 'Uploaded'}
+                        </span>
+                        <span>{entry.label}</span>
+                        <span
+                          className="font-mono-num text-xs ml-2"
+                          style={{ color: 'var(--muted)' }}
+                        >
+                          {new Date(entry.createdAtMs).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="porikkha-btn ghost sm"
+                        disabled={rollingBackId !== null || bulkDeleting}
+                        onClick={() => handleRollback(entry)}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>
+                          {rollingBackId === entry.id
+                            ? 'Rolling back...'
+                            : entry.type === 'delete'
+                            ? 'Restore'
+                            : 'Rollback upload'}
+                        </span>
+                      </button>
+                    </div>
+                  ))}
+                  <div className="p-2.5 flex justify-end">
+                    <button
+                      type="button"
+                      className="porikkha-chip"
+                      onClick={() => {
+                        setRollbackStack([]);
+                        persistRollbackStack([]);
+                        setActiveBannerId(null);
+                      }}
+                    >
+                      Clear rollback history
+                    </button>
+                  </div>
+                </div>
+              </details>
+            )}
           </div>
         )}
 
@@ -755,8 +1244,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <h1 className="porikkha-h1 mt-1">All questions</h1>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-              <div>
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3 mb-4">
+              <div className="md:col-span-2">
                 <label className="block porikkha-eyebrow mb-1">Search</label>
                 <input
                   type="text"
@@ -781,6 +1270,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </select>
               </div>
               <div>
+                <label className="block porikkha-eyebrow mb-1">Chapter</label>
+                <select
+                  value={bankChapter}
+                  onChange={(e) => setBankChapter(e.target.value)}
+                  className="porikkha-input"
+                >
+                  <option value="All">All chapters</option>
+                  {chapterOptions.map((ch) => (
+                    <option key={ch} value={ch}>
+                      {ch}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block porikkha-eyebrow mb-1">Source</label>
+                <select
+                  value={bankSource}
+                  onChange={(e) => setBankSource(e.target.value as 'All' | QuestionSource)}
+                  className="porikkha-input"
+                >
+                  <option value="All">All</option>
+                  <option value="board">Board</option>
+                  <option value="admission">Admission</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+              <div className="w-full sm:w-48">
                 <label className="block porikkha-eyebrow mb-1">Explanation</label>
                 <select
                   value={bankExp}
@@ -794,12 +1313,106 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   <option value="Missing">Missing</option>
                 </select>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {filteredBank.length > 0 && (
+                  <button
+                    type="button"
+                    className="porikkha-chip on"
+                    onClick={selectAllMatching}
+                  >
+                    Select all {filteredBank.length} matching
+                  </button>
+                )}
+                {selectedIds.size > 0 && (
+                  <button
+                    type="button"
+                    className="porikkha-chip"
+                    onClick={() => {
+                      setSelectedIds(new Set());
+                      setConfirmBulkDelete(false);
+                    }}
+                  >
+                    Clear selection ({selectedIds.size})
+                  </button>
+                )}
+              </div>
             </div>
+
+            {selectedIds.size > 0 && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 mb-4"
+                style={{
+                  border: '1px solid var(--bad)',
+                  background: 'var(--surface)',
+                  borderRadius: '2px',
+                }}
+              >
+                <div className="font-mono-num text-xs">
+                  <strong>{selectedIds.size}</strong> question
+                  {selectedIds.size === 1 ? '' : 's'} selected
+                  {confirmBulkDelete ? ' — confirm permanent delete (rollback stays available)?' : ''}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {confirmBulkDelete ? (
+                    <>
+                      <button
+                        type="button"
+                        className="porikkha-btn sm"
+                        style={{ background: 'var(--bad)' }}
+                        disabled={bulkDeleting}
+                        onClick={handleBulkDelete}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>
+                          {bulkDeleting
+                            ? 'Deleting...'
+                            : `Confirm delete (${selectedIds.size})`}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="porikkha-btn ghost sm"
+                        disabled={bulkDeleting}
+                        onClick={() => setConfirmBulkDelete(false)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="porikkha-btn sm"
+                      style={{ background: 'var(--bad)' }}
+                      onClick={() => setConfirmBulkDelete(true)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Bulk delete ({selectedIds.size})</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {bankError && (
+              <p className="text-xs mb-3" style={{ color: 'var(--bad)' }}>
+                {bankError}
+              </p>
+            )}
 
             <div className="admin-tablewrap">
               <table>
                 <thead>
                   <tr>
+                    <th className="w-10">
+                      <input
+                        type="checkbox"
+                        checked={allDisplayedSelected}
+                        onChange={toggleSelectDisplayed}
+                        aria-label="Select all visible questions"
+                        className="w-4 h-4 accent-[var(--accent)] cursor-pointer"
+                      />
+                    </th>
                     <th>Question</th>
                     <th>Subject</th>
                     <th>Chapter</th>
@@ -811,15 +1424,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <tbody>
                   {filteredBank.length === 0 ? (
                     <tr>
-                      <td colSpan={6} style={{ color: 'var(--muted)' }}>
+                      <td colSpan={7} style={{ color: 'var(--muted)' }}>
                         No questions match.
                       </td>
                     </tr>
                   ) : (
-                    filteredBank.slice(0, 100).map((q) => {
+                    displayedBank.map((q) => {
                       const hasExp = !!q.explanation && q.explanation.trim().length > 0;
+                      const isChecked = selectedIds.has(q.id);
+                      const isConfirming = confirmSingleDeleteId === q.id;
                       return (
                         <tr key={q.id}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleSelectRow(q.id)}
+                              aria-label="Select question"
+                              className="w-4 h-4 accent-[var(--accent)] cursor-pointer"
+                            />
+                          </td>
                           <td className="min-w-[240px]">
                             <MathText text={q.question} />
                           </td>
@@ -842,13 +1466,35 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             >
                               Edit
                             </button>
-                            <button
-                              type="button"
-                              className="porikkha-btn ghost sm"
-                              onClick={() => handleDeleteQuestion(q.id)}
-                            >
-                              Delete
-                            </button>
+                            {isConfirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="porikkha-btn sm mr-1"
+                                  style={{ background: 'var(--bad)' }}
+                                  disabled={bulkDeleting}
+                                  onClick={() => handleDeleteQuestion(q.id)}
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  type="button"
+                                  className="porikkha-btn ghost sm"
+                                  disabled={bulkDeleting}
+                                  onClick={() => setConfirmSingleDeleteId(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="porikkha-btn ghost sm"
+                                onClick={() => setConfirmSingleDeleteId(q.id)}
+                              >
+                                Delete
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -857,10 +1503,94 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 </tbody>
               </table>
             </div>
-            <p className="text-xs font-mono-num mt-2" style={{ color: 'var(--muted)' }}>
-              Showing {Math.min(100, filteredBank.length)} of {filteredBank.length} matching (
-              {questions.length} total)
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+              <p className="text-xs font-mono-num" style={{ color: 'var(--muted)' }}>
+                Showing {displayedBank.length} of {filteredBank.length} matching (
+                {questions.length} total)
+              </p>
+              {filteredBank.length > displayedBank.length && (
+                <button
+                  type="button"
+                  className="porikkha-chip on"
+                  onClick={() => setBankLimit((prev) => prev + 100)}
+                >
+                  Show 100 more
+                </button>
+              )}
+            </div>
+
+            {rollbackStack.length > 0 && (
+              <details className="mt-5" open>
+                <summary className="font-mono-num text-xs cursor-pointer py-2">
+                  Rollback history ({rollbackStack.length})
+                </summary>
+                <div
+                  className="mt-2"
+                  style={{
+                    border: '1px solid var(--line)',
+                    background: 'var(--surface)',
+                    borderRadius: '2px',
+                  }}
+                >
+                  {rollbackStack.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
+                      style={{ borderBottom: '1px solid var(--line)' }}
+                    >
+                      <div>
+                        <span
+                          className="porikkha-tag mr-2"
+                          style={{
+                            color: entry.type === 'delete' ? 'var(--bad)' : 'var(--ok)',
+                          }}
+                        >
+                          {entry.type === 'delete' ? 'Deleted' : 'Uploaded'}
+                        </span>
+                        <span>{entry.label}</span>
+                        <span
+                          className="font-mono-num text-xs ml-2"
+                          style={{ color: 'var(--muted)' }}
+                        >
+                          {new Date(entry.createdAtMs).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="porikkha-btn ghost sm"
+                        disabled={rollingBackId !== null || bulkDeleting}
+                        onClick={() => handleRollback(entry)}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>
+                          {rollingBackId === entry.id
+                            ? 'Rolling back...'
+                            : entry.type === 'delete'
+                            ? 'Restore'
+                            : 'Rollback upload'}
+                        </span>
+                      </button>
+                    </div>
+                  ))}
+                  <div className="p-2.5 flex justify-end">
+                    <button
+                      type="button"
+                      className="porikkha-chip"
+                      onClick={() => {
+                        setRollbackStack([]);
+                        persistRollbackStack([]);
+                        setActiveBannerId(null);
+                      }}
+                    >
+                      Clear rollback history
+                    </button>
+                  </div>
+                </div>
+              </details>
+            )}
           </div>
         )}
 

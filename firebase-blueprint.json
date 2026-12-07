@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student profile, streak/freeze state, XP/levels, AI caches/quotas, and privacy preferences (no PII).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photo": { "type": "string", "maxLength": 500 },
+        "streakCount": { "type": "number" },
+        "activeDates": { "type": "array" },
+        "lastActiveDate": { "type": "string", "maxLength": 20 },
+        "streakFreezesLeft": { "type": "number" },
+        "freezeResetWeek": { "type": "string", "maxLength": 20 },
+        "lastChallengeDate": { "type": "string", "maxLength": 20 },
+        "xp": { "type": "number" },
+        "weeklyXp": { "type": "number" },
+        "weeklyKey": { "type": "string", "maxLength": 20 },
+        "level": { "type": "number" },
+        "rewardCoins": { "type": "number" },
+        "subjectXp": { "type": "object" },
+        "leaderboardOptIn": { "type": "boolean" },
+        "aiAdviceDate": { "type": "string", "maxLength": 20 },
+        "aiAdviceCount": { "type": "number" },
+        "aiAdviceCache": { "type": "object" },
+        "aiExplainDate": { "type": "string", "maxLength": 20 },
+        "aiExplainCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt"]
+    },
+    "Question": {
+      "title": "Question",
+      "description": "An HSC or Admission MCQ item uploaded by admin, optionally enriched with cached AI explanation.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string", "enum": ["Physics", "Chemistry", "Math", "Biology"] },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "source": { "type": "string", "enum": ["board", "admission"] },
+        "examName": { "type": "string", "maxLength": 120 },
+        "year": { "type": "string", "maxLength": 20 },
+        "question": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "number" },
+        "explanation": { "type": "string", "maxLength": 4000 },
+        "aiExplanation": { "type": "string", "maxLength": 4000 },
+        "questionHash": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "chapter", "source", "question", "options", "correctIndex", "questionHash", "createdAt"]
+    },
+    "Attempt": {
+      "title": "Attempt",
+      "description": "Single question attempt by a student during practice, mock exam, daily challenge, or battle.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "enum": ["Physics", "Chemistry", "Math", "Biology"] },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "selectedIndex": { "type": "number" },
+        "isCorrect": { "type": "boolean" },
+        "timeSpent": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "sessionId", "questionId", "selectedIndex", "isCorrect", "timeSpent", "timestamp"]
+    },
+    "Session": {
+      "title": "Session",
+      "description": "Completed practice, daily challenge, or mock exam session summary.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "settings": { "type": "object" },
+        "score": { "type": "number" },
+        "total": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "wrongCount": { "type": "number" },
+        "skippedCount": { "type": "number" },
+        "timeTakenSec": { "type": "number" },
+        "xpEarned": { "type": "number" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "finishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "settings", "score", "total", "startedAt", "finishedAt"]
+    },
+    "Mistake": {
+      "title": "Mistake",
+      "description": "Spaced-repetition mistake record (1, 3, 7, 14 days until 2 consecutive correct retries).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "enum": ["Physics", "Chemistry", "Math", "Biology"] },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "wrongCount": { "type": "number" },
+        "stage": { "type": "number" },
+        "consecutiveCorrect": { "type": "number" },
+        "lastWrongAt": { "type": "string", "format": "date-time" },
+        "nextReviewAt": { "type": "number" }
+      },
+      "required": ["uid", "questionId", "wrongCount", "lastWrongAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Saved question with private personal note.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "enum": ["Physics", "Chemistry", "Math", "Biology"] },
+        "chapter": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "questionId", "subject", "chapter", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public opt-in leaderboard projection (only non-PII display name, photo, XP, level).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photo": { "type": "string", "maxLength": 500 },
+        "xp": { "type": "number" },
+        "weeklyXp": { "type": "number" },
+        "weeklyKey": { "type": "string", "maxLength": 20 },
+        "level": { "type": "number" },
+        "subjectXp": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "xp", "weeklyXp", "weeklyKey", "level", "updatedAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Student-submitted error report on a question.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "enum": ["Physics", "Chemistry", "Math", "Biology"] },
+        "chapter": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "enum": ["Wrong answer key", "Typo", "Bad explanation"] },
+        "note": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "questionId", "reason", "status", "createdAt"]
+    },
+    "BattleRoom": {
+      "title": "BattleRoom",
+      "description": "Live multiplayer MCQ battle room keyed by 6-character code.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 6, "maxLength": 6 },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "settings": { "type": "object" },
+        "status": { "type": "string", "enum": ["lobby", "live", "finished"] },
+        "questionIds": { "type": "array" },
+        "currentIndex": { "type": "number" },
+        "phase": { "type": "string", "enum": ["answering", "reveal"] },
+        "questionStartedAt": { "type": "number" },
+        "phaseChangedAt": { "type": "number" },
+        "playerUids": { "type": "array" },
+        "players": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "hostUid", "settings", "status", "questionIds", "currentIndex", "playerUids", "players", "createdAt"]
+    },
+    "BattleHistory": {
+      "title": "BattleHistory",
+      "description": "Completed battle match summary for head-to-head challenge history.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "minLength": 6, "maxLength": 6 },
+        "subject": { "type": "string", "enum": ["Physics", "Chemistry", "Math", "Biology"] },
+        "source": { "type": "string", "enum": ["board", "admission", "both"] },
+        "totalQuestions": { "type": "number" },
+        "playerUids": { "type": "array" },
+        "rankings": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomCode", "subject", "totalQuestions", "playerUids", "rankings", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile, XP/levels, streak freeze, AI quota/cache, and opt-in flag."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Global MCQ bank readable by everyone, writable by Admin, with one-time AI explanation caching."
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/Attempt" },
+      "description": "Per-user question attempts."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/Session" },
+      "description": "Per-user completed practice, mock exam, and daily challenge sessions."
+    },
+    "/mistakes/{mistakeId}": {
+      "schema": { "$ref": "#/entities/Mistake" },
+      "description": "Per-user spaced-repetition mistake records keyed as {uid}_{questionId}."
+    },
+    "/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Per-user bookmarked questions with private notes keyed as {uid}_{questionId}."
+    },
+    "/leaderboard/{uid}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public opt-in weekly and all-time XP leaderboard entries."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Question issue reports submitted by students and triaged by Admin."
+    },
+    "/rooms/{code}": {
+      "schema": { "$ref": "#/entities/BattleRoom" },
+      "description": "Realtime MCQ battle rooms (auto-expire after 24h via Firestore TTL on expiresAt)."
+    },
+    "/battleHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/BattleHistory" },
+      "description": "Persistent head-to-head challenge history for battle participants."
+    }
+  }
+}

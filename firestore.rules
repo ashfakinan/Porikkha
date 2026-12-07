@@ -1,0 +1,459 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection probe doc (read-only single doc, no data stored)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // =========================================================================
+    // ADMIN CONFIGURATION IN SECURITY RULES
+    // Replace 'REPLACE_WITH_YOUR_ADMIN_UID' below with your Firebase Auth UID
+    // (you can copy your UID from the Profile tab after signing in with Google).
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.uid == 'REPLACE_WITH_YOUR_ADMIN_UID' ||
+        (request.auth.token.email == 'ashfakinan60@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSubject(s) {
+      return s in ['Physics', 'Chemistry', 'Math', 'Biology'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['name', 'createdAt'])
+        && data.keys().hasOnly([
+          'name', 'photo', 'streakCount', 'activeDates', 'lastActiveDate',
+          'streakFreezesLeft', 'freezeResetWeek', 'lastChallengeDate',
+          'xp', 'weeklyXp', 'weeklyKey', 'level', 'rewardCoins', 'subjectXp',
+          'leaderboardOptIn', 'aiAdviceDate', 'aiAdviceCount', 'aiAdviceCache',
+          'aiExplainDate', 'aiExplainCount', 'createdAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('photo' in data) || (data.photo is string && data.photo.size() <= 500))
+        && (!('streakCount' in data) || (data.streakCount is number && data.streakCount >= 0 && data.streakCount <= 10000))
+        && (!('activeDates' in data) || (data.activeDates is list && data.activeDates.size() <= 366))
+        && (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() <= 20))
+        && (!('streakFreezesLeft' in data) || (data.streakFreezesLeft is number && data.streakFreezesLeft >= 0 && data.streakFreezesLeft <= 5))
+        && (!('freezeResetWeek' in data) || (data.freezeResetWeek is string && data.freezeResetWeek.size() <= 20))
+        && (!('lastChallengeDate' in data) || (data.lastChallengeDate is string && data.lastChallengeDate.size() <= 20))
+        && (!('xp' in data) || (data.xp is number && data.xp >= 0 && data.xp <= 10000000))
+        && (!('weeklyXp' in data) || (data.weeklyXp is number && data.weeklyXp >= 0 && data.weeklyXp <= 10000000))
+        && (!('weeklyKey' in data) || (data.weeklyKey is string && data.weeklyKey.size() <= 20))
+        && (!('level' in data) || (data.level is number && data.level >= 1 && data.level <= 500))
+        && (!('rewardCoins' in data) || (data.rewardCoins is number && data.rewardCoins >= 0 && data.rewardCoins <= 10000000))
+        && (!('subjectXp' in data) || data.subjectXp is map)
+        && (!('leaderboardOptIn' in data) || data.leaderboardOptIn is bool)
+        && (!('aiAdviceDate' in data) || (data.aiAdviceDate is string && data.aiAdviceDate.size() <= 20))
+        && (!('aiAdviceCount' in data) || (data.aiAdviceCount is number && data.aiAdviceCount >= 0 && data.aiAdviceCount <= 50))
+        && (!('aiAdviceCache' in data) || data.aiAdviceCache is map)
+        && (!('aiExplainDate' in data) || (data.aiExplainDate is string && data.aiExplainDate.size() <= 20))
+        && (!('aiExplainCount' in data) || (data.aiExplainCount is number && data.aiExplainCount >= 0 && data.aiExplainCount <= 100))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll(['subject', 'chapter', 'source', 'question', 'options', 'correctIndex', 'questionHash', 'createdAt'])
+        && data.keys().hasOnly(['subject', 'chapter', 'source', 'examName', 'year', 'question', 'options', 'correctIndex', 'explanation', 'aiExplanation', 'questionHash', 'createdAt'])
+        && isValidSubject(data.subject)
+        && data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 120
+        && data.source in ['board', 'admission']
+        && (!('examName' in data) || (data.examName is string && data.examName.size() <= 120))
+        && (!('year' in data) || (data.year is string && data.year.size() <= 20))
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 4000
+        && data.options is list && data.options.size() == 4
+        && data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 1000
+        && data.options[1] is string && data.options[1].size() >= 1 && data.options[1].size() <= 1000
+        && data.options[2] is string && data.options[2].size() >= 1 && data.options[2].size() <= 1000
+        && data.options[3] is string && data.options[3].size() >= 1 && data.options[3].size() <= 1000
+        && data.correctIndex is number && data.correctIndex >= 0 && data.correctIndex <= 3
+        && (!('explanation' in data) || (data.explanation is string && data.explanation.size() <= 4000))
+        && (!('aiExplanation' in data) || (data.aiExplanation is string && data.aiExplanation.size() <= 4000))
+        && data.questionHash is string && data.questionHash.size() >= 8 && data.questionHash.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAttempt(data) {
+      return data.keys().hasAll(['uid', 'sessionId', 'questionId', 'selectedIndex', 'isCorrect', 'timeSpent', 'timestamp'])
+        && data.keys().hasOnly(['uid', 'sessionId', 'questionId', 'subject', 'chapter', 'selectedIndex', 'isCorrect', 'timeSpent', 'timestamp'])
+        && data.uid is string && data.uid == request.auth.uid
+        && isValidId(data.sessionId)
+        && isValidId(data.questionId)
+        && (!('subject' in data) || isValidSubject(data.subject))
+        && (!('chapter' in data) || (data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 120))
+        && data.selectedIndex is number && data.selectedIndex >= -1 && data.selectedIndex <= 3
+        && data.isCorrect is bool
+        && data.timeSpent is number && data.timeSpent >= 0 && data.timeSpent <= 86400
+        && data.timestamp is timestamp;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['uid', 'settings', 'score', 'total', 'startedAt', 'finishedAt'])
+        && data.keys().hasOnly(['uid', 'settings', 'score', 'total', 'correctCount', 'wrongCount', 'skippedCount', 'timeTakenSec', 'xpEarned', 'startedAt', 'finishedAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.settings is map
+        && data.score is number && data.score >= -500 && data.score <= 500
+        && data.total is number && data.total >= 1 && data.total <= 200
+        && (!('correctCount' in data) || (data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 200))
+        && (!('wrongCount' in data) || (data.wrongCount is number && data.wrongCount >= 0 && data.wrongCount <= 200))
+        && (!('skippedCount' in data) || (data.skippedCount is number && data.skippedCount >= 0 && data.skippedCount <= 200))
+        && (!('timeTakenSec' in data) || (data.timeTakenSec is number && data.timeTakenSec >= 0 && data.timeTakenSec <= 86400))
+        && (!('xpEarned' in data) || (data.xpEarned is number && data.xpEarned >= 0 && data.xpEarned <= 5000))
+        && data.startedAt is timestamp
+        && data.finishedAt is timestamp;
+    }
+
+    function isValidMistake(data) {
+      return data.keys().hasAll(['uid', 'questionId', 'wrongCount', 'lastWrongAt'])
+        && data.keys().hasOnly(['uid', 'questionId', 'subject', 'chapter', 'wrongCount', 'stage', 'consecutiveCorrect', 'lastWrongAt', 'nextReviewAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && isValidId(data.questionId)
+        && (!('subject' in data) || isValidSubject(data.subject))
+        && (!('chapter' in data) || (data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 120))
+        && data.wrongCount is number && data.wrongCount >= 1 && data.wrongCount <= 1000
+        && (!('stage' in data) || (data.stage is number && data.stage >= 0 && data.stage <= 5))
+        && (!('consecutiveCorrect' in data) || (data.consecutiveCorrect is number && data.consecutiveCorrect >= 0 && data.consecutiveCorrect <= 5))
+        && data.lastWrongAt is timestamp
+        && (!('nextReviewAt' in data) || data.nextReviewAt is number);
+    }
+
+    function isValidBookmark(data) {
+      return data.keys().hasAll(['uid', 'questionId', 'subject', 'chapter', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'questionId', 'subject', 'chapter', 'note', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && isValidId(data.questionId)
+        && isValidSubject(data.subject)
+        && data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 120
+        && (!('note' in data) || (data.note is string && data.note.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['uid', 'name', 'xp', 'weeklyXp', 'weeklyKey', 'level', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'photo', 'xp', 'weeklyXp', 'weeklyKey', 'level', 'subjectXp', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('photo' in data) || (data.photo is string && data.photo.size() <= 500))
+        && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+        && data.weeklyXp is number && data.weeklyXp >= 0 && data.weeklyXp <= 10000000
+        && data.weeklyKey is string && data.weeklyKey.size() >= 1 && data.weeklyKey.size() <= 20
+        && data.level is number && data.level >= 1 && data.level <= 500
+        && (!('subjectXp' in data) || data.subjectXp is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['uid', 'questionId', 'reason', 'status', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'questionId', 'subject', 'chapter', 'reason', 'note', 'status', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && isValidId(data.questionId)
+        && (!('subject' in data) || isValidSubject(data.subject))
+        && (!('chapter' in data) || (data.chapter is string && data.chapter.size() <= 120))
+        && data.reason in ['Wrong answer key', 'Typo', 'Bad explanation']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 500))
+        && data.status in ['open', 'resolved', 'dismissed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlayerEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['name', 'score', 'answers'])
+        && entry.keys().hasOnly(['name', 'photo', 'score', 'ready', 'joinedAt', 'connected', 'answers'])
+        && entry.name is string && entry.name.size() >= 1 && entry.name.size() <= 120
+        && (!('photo' in entry) || (entry.photo is string && entry.photo.size() <= 500))
+        && entry.score is number && entry.score >= -500 && entry.score <= 5000
+        && (!('ready' in entry) || entry.ready is bool)
+        && (!('joinedAt' in entry) || entry.joinedAt is number)
+        && (!('connected' in entry) || entry.connected is bool)
+        && entry.answers is map && entry.answers.size() <= 50;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll(['code', 'hostUid', 'settings', 'status', 'questionIds', 'currentIndex', 'playerUids', 'players', 'createdAt'])
+        && data.keys().hasOnly(['code', 'hostUid', 'settings', 'status', 'questionIds', 'currentIndex', 'phase', 'questionStartedAt', 'phaseChangedAt', 'playerUids', 'players', 'createdAt', 'expiresAt'])
+        && data.code is string && data.code.size() == 6 && data.code.matches('^[A-Z0-9]{6}$')
+        && data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128
+        && data.settings is map
+        && data.settings.keys().hasAll(['subject', 'source', 'count', 'timePerQuestion', 'negativeMarking', 'maxPlayers'])
+        && data.settings.keys().hasOnly(['subject', 'chapters', 'source', 'count', 'timePerQuestion', 'negativeMarking', 'maxPlayers'])
+        && isValidSubject(data.settings.subject)
+        && (!('chapters' in data.settings) || (data.settings.chapters is list && data.settings.chapters.size() <= 50))
+        && data.settings.source in ['board', 'admission', 'both']
+        && data.settings.count is number && data.settings.count >= 1 && data.settings.count <= 50
+        && data.settings.timePerQuestion in [10, 20, 30]
+        && data.settings.negativeMarking is bool
+        && data.settings.maxPlayers is number && data.settings.maxPlayers >= 2 && data.settings.maxPlayers <= 4
+        && data.status in ['lobby', 'live', 'finished']
+        && data.questionIds is list && data.questionIds.size() <= 50
+        && data.currentIndex is number && data.currentIndex >= 0 && data.currentIndex <= 50
+        && (!('phase' in data) || data.phase in ['answering', 'reveal'])
+        && (!('questionStartedAt' in data) || data.questionStartedAt is number)
+        && (!('phaseChangedAt' in data) || data.phaseChangedAt is number)
+        && data.playerUids is list && data.playerUids.size() >= 1 && data.playerUids.size() <= 4
+        && data.players is map && data.players.size() >= 1 && data.players.size() <= 4
+        && (!(request.auth.uid in data.players) || isValidPlayerEntry(data.players[request.auth.uid]))
+        && data.createdAt is timestamp
+        && (!('expiresAt' in data) || data.expiresAt is timestamp);
+    }
+
+    function isValidBattleHistory(data) {
+      return data.keys().hasAll(['roomCode', 'subject', 'totalQuestions', 'playerUids', 'rankings', 'createdAt'])
+        && data.keys().hasOnly(['roomCode', 'subject', 'source', 'totalQuestions', 'playerUids', 'rankings', 'createdAt'])
+        && data.roomCode is string && data.roomCode.size() == 6
+        && isValidSubject(data.subject)
+        && (!('source' in data) || data.source in ['board', 'admission', 'both'])
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 50
+        && data.playerUids is list && data.playerUids.size() >= 1 && data.playerUids.size() <= 4
+        && data.rankings is list && data.rankings.size() >= 1 && data.rankings.size() <= 4
+        && data.createdAt is timestamp;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isVerified() && isOwner(uid)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isVerified() && isOwner(uid)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'photo', 'streakCount', 'activeDates', 'lastActiveDate',
+          'streakFreezesLeft', 'freezeResetWeek', 'lastChallengeDate',
+          'xp', 'weeklyXp', 'weeklyKey', 'level', 'rewardCoins', 'subjectXp',
+          'leaderboardOptIn', 'aiAdviceDate', 'aiAdviceCount', 'aiAdviceCache',
+          'aiExplainDate', 'aiExplainCount'
+        ]);
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId);
+      allow list: if true;
+      allow create: if isValidId(questionId) && isAdmin()
+        && isValidQuestion(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(questionId) && (
+        (
+          isAdmin()
+          && isValidQuestion(incoming())
+          && incoming().createdAt == existing().createdAt
+        )
+        || (
+          isVerified()
+          && isValidQuestion(incoming())
+          && incoming().createdAt == existing().createdAt
+          && (!('aiExplanation' in existing()) || existing().aiExplanation == '')
+          && incoming().diff(existing()).affectedKeys().hasOnly(['aiExplanation'])
+          && incoming().aiExplanation is string
+          && incoming().aiExplanation.size() >= 1
+          && incoming().aiExplanation.size() <= 4000
+        )
+      );
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(attemptId) && isVerified()
+        && isValidAttempt(incoming())
+        && incoming().timestamp == request.time;
+      allow update: if false;
+      allow delete: if isValidId(attemptId) && isVerified() && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    match /sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(sessionId) && isVerified()
+        && isValidSession(incoming())
+        && incoming().startedAt is timestamp
+        && incoming().finishedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(sessionId) && isVerified() && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    match /mistakes/{mistakeId} {
+      allow get: if isValidId(mistakeId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(mistakeId) && isVerified()
+        && isValidMistake(incoming())
+        && mistakeId == (request.auth.uid + '_' + incoming().questionId)
+        && incoming().lastWrongAt == request.time;
+      allow update: if isValidId(mistakeId) && isVerified()
+        && isValidMistake(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().questionId == existing().questionId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'wrongCount', 'stage', 'consecutiveCorrect', 'lastWrongAt', 'nextReviewAt', 'subject', 'chapter'
+        ]);
+      allow delete: if isValidId(mistakeId) && isVerified() && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    match /bookmarks/{bookmarkId} {
+      allow get: if isValidId(bookmarkId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(bookmarkId) && isVerified()
+        && isValidBookmark(incoming())
+        && bookmarkId == (request.auth.uid + '_' + incoming().questionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookmarkId) && isVerified()
+        && isValidBookmark(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().questionId == existing().questionId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt', 'subject', 'chapter']);
+      allow delete: if isValidId(bookmarkId) && isVerified() && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    match /leaderboard/{uid} {
+      allow get: if isValidId(uid) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(uid) && isVerified() && isOwner(uid)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isVerified() && isOwner(uid)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isVerified() && (isOwner(uid) || isAdmin());
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && isVerified()
+        && isValidReport(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin()
+        && isValidReport(incoming())
+        && incoming().uid == existing().uid
+        && incoming().questionId == existing().questionId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'reason']);
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /rooms/{code} {
+      allow get: if isValidId(code) && isSignedIn();
+      allow list: if isSignedIn() && request.auth.uid in existing().playerUids;
+      allow create: if isValidId(code) && isVerified()
+        && isValidRoom(incoming())
+        && incoming().code == code
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'lobby'
+        && incoming().playerUids.size() == 1
+        && request.auth.uid in incoming().playerUids
+        && incoming().players.keys().hasOnly([request.auth.uid])
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(code) && isVerified()
+        && isValidRoom(incoming())
+        && existing().status != 'finished'
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            existing().status == 'lobby'
+            && !(request.auth.uid in existing().players)
+            && existing().players.size() < existing().settings.maxPlayers
+            && incoming().hostUid == existing().hostUid
+            && incoming().status == 'lobby'
+            && incoming().settings == existing().settings
+            && incoming().diff(existing()).affectedKeys().hasOnly(['players', 'playerUids'])
+            && incoming().players.diff(existing().players).affectedKeys().hasOnly([request.auth.uid])
+            && incoming().playerUids.hasAll(existing().playerUids)
+            && request.auth.uid in incoming().playerUids
+            && incoming().playerUids.size() == existing().playerUids.size() + 1
+          )
+          || (
+            request.auth.uid in existing().players
+            && incoming().hostUid == existing().hostUid
+            && incoming().status == existing().status
+            && incoming().currentIndex == existing().currentIndex
+            && incoming().settings == existing().settings
+            && incoming().diff(existing()).affectedKeys().hasOnly(['players'])
+            && incoming().players.diff(existing().players).affectedKeys().hasOnly([request.auth.uid])
+          )
+          || (
+            request.auth.uid in existing().players
+            && incoming().settings == existing().settings
+            && incoming().diff(existing()).affectedKeys().hasOnly(['players', 'playerUids', 'hostUid'])
+            && incoming().players.diff(existing().players).affectedKeys().hasOnly([request.auth.uid])
+            && !(request.auth.uid in incoming().players)
+            && !(request.auth.uid in incoming().playerUids)
+            && (
+              (request.auth.uid != existing().hostUid && incoming().hostUid == existing().hostUid)
+              || (request.auth.uid == existing().hostUid && incoming().hostUid in incoming().players)
+            )
+          )
+          || (
+            existing().hostUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'questionIds', 'currentIndex', 'phase', 'questionStartedAt', 'phaseChangedAt', 'players', 'hostUid'])
+          )
+          || (
+            request.auth.uid in existing().players
+            && !(existing().hostUid in existing().players)
+            && incoming().hostUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hostUid'])
+          )
+        );
+      allow delete: if isValidId(code) && isVerified() && (existing().hostUid == request.auth.uid || isAdmin());
+    }
+
+    match /battleHistory/{historyId} {
+      allow get: if isValidId(historyId) && isSignedIn() && (request.auth.uid in existing().playerUids || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in existing().playerUids || isAdmin());
+      allow create: if isValidId(historyId) && isVerified()
+        && isValidBattleHistory(incoming())
+        && request.auth.uid in incoming().playerUids
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

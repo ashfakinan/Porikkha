@@ -1,0 +1,8 @@
+{
+  "name": "Porikkha",
+  "description": "Free HSC & Admission MCQ practice and live battle platform for Physics, Chemistry, Math, and Biology in Bangladesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

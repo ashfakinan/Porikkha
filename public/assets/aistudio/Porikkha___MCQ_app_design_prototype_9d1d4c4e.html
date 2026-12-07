@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Porikkha – MCQ practice (design prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Hind+Siliguri:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F1E7;--surface:#FBF8F1;--ink:#1B1A17;--muted:#6B665B;--line:#D9D0BE;
+  --accent:#D9411E;--accent-ink:#FFF8F2;--ok:#2F6B3F;--bad:#A8321E;
+  --phy:#3F5E8C;--chem:#7A5C2E;--math:#5B4B7A;--bio:#3F7A5C;
+  --serif:"Fraunces",Georgia,"Times New Roman",serif;
+  --sans:"Hind Siliguri","Noto Sans Bengali",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#14130F;--surface:#1B1A15;--ink:#ECE6D8;--muted:#9A9484;--line:#34312A;--ok:#6FBF85;--bad:#E27A66;--phy:#7FA0D2;--chem:#C79E5E;--math:#A592C9;--bio:#6FBF98;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#14130F;--surface:#1B1A15;--ink:#ECE6D8;--muted:#9A9484;--line:#34312A;--ok:#6FBF85;--bad:#E27A66;--phy:#7FA0D2;--chem:#C79E5E;--math:#A592C9;--bio:#6FBF98;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.7;font-size:16px}
+body{min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.app{max-width:480px;margin:0 auto;min-height:100vh;border-left:1px solid var(--line);border-right:1px solid var(--line);padding-bottom:84px;position:relative}
+header.top{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.logo{font-family:var(--serif);font-weight:700;font-size:20px;letter-spacing:-.02em}
+.logo span{color:var(--accent)}
+.tools{display:flex;gap:6px;align-items:center}
+.chip{font-family:var(--mono);font-size:12px;border:1px solid var(--line);padding:2px 10px;border-radius:2px;color:var(--muted)}
+.chip.on{color:var(--ink);border-color:var(--ink)}
+main{padding:24px 20px}
+.screen{display:none}.screen.show{display:block;animation:in .18s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.screen.show{animation:none}}
+h1{font-family:var(--serif);font-size:28px;line-height:1.2;letter-spacing:-.02em;font-weight:700}
+h2{font-family:var(--serif);font-size:20px;letter-spacing:-.01em;font-weight:600}
+.eyebrow{font-family:var(--mono);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.muted{color:var(--muted);font-size:14px}
+.mono{font-family:var(--mono)}
+.rule{border:0;border-top:1px solid var(--line);margin:24px 0}
+.btn{display:block;width:100%;background:var(--accent);color:var(--accent-ink);padding:12px 16px;min-height:44px;font-weight:600;border-radius:2px;text-align:center}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--ink)}
+.btn:active{transform:translateY(1px)}
+.cont{border:1px solid var(--ink);padding:16px;margin:20px 0 28px;background:var(--surface)}
+.cont .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.bar{height:4px;background:var(--line);margin:12px 0 16px}.bar i{display:block;height:100%;background:var(--accent)}
+.subj{display:flex;align-items:center;width:100%;text-align:left;padding:14px 0 14px 14px;border-bottom:1px solid var(--line);border-left:4px solid var(--c);min-height:44px;gap:12px}
+.subj:first-of-type{border-top:1px solid var(--line)}
+.subj b{font-family:var(--serif);font-size:18px;flex:1;font-weight:600}
+.subj .mono{font-size:13px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--ink);margin:12px 0 4px;border-radius:2px;overflow:hidden}
+.seg button{flex:1;padding:8px;font-size:14px;min-height:44px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.field{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:12px;min-height:44px}
+.step{display:flex;align-items:center;gap:10px;font-family:var(--mono)}
+.step button{width:32px;height:32px;border:1px solid var(--ink);border-radius:2px}
+.tog{width:44px;height:24px;border:1px solid var(--ink);border-radius:12px;position:relative}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--ink);transition:transform .15s ease-out}
+.tog.on{background:var(--accent);border-color:var(--accent)}.tog.on::after{transform:translateX(20px);background:var(--accent-ink)}
+.qbar{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:14px;padding-bottom:12px;border-bottom:1px solid var(--ink)}
+.timer{font-size:18px;font-weight:500}.timer.low{color:var(--accent)}
+.qtag{margin:20px 0 8px}
+.qtext{font-size:20px;line-height:1.55;margin-bottom:20px;font-weight:500}
+.opt{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid var(--line);min-height:52px;border-left:3px solid transparent;transition:background .15s ease-out}
+.opt .bub{width:30px;height:30px;border:1.5px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:13px;flex:none;transition:background .15s ease-out,color .15s}
+.opt.pick .bub{background:var(--ink);color:var(--bg)}
+.opt.right{border-left-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.opt.right .bub{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.opt.wrong{border-left-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.opt.wrong .bub{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+.note{border-top:1px solid var(--ink);margin-top:20px;padding-top:12px;display:none}
+.note.show{display:block;animation:in .18s ease-out}
+.qfoot{display:flex;gap:10px;margin-top:20px}.qfoot .btn{flex:1}
+.score{font-family:var(--mono);font-size:56px;line-height:1;letter-spacing:-.04em;margin:8px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);margin:20px 0}
+.stats div{padding:12px 0;text-align:center}.stats div+div{border-left:1px solid var(--line)}
+.stats b{display:block;font-family:var(--mono);font-size:22px;font-weight:500}
+.wz{padding:14px 0;border-bottom:1px solid var(--line)}
+.wz .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.wz .h span:first-child{font-weight:600}
+.wb{height:6px;background:var(--line);margin-top:8px}.wb i{display:block;height:100%}
+.tag{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.roll{list-style:none;padding:0}
+.roll li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.roll .n{font-family:var(--mono);color:var(--muted);width:24px}
+.roll .s{margin-left:auto;font-family:var(--mono)}
+.code{font-family:var(--mono);font-size:32px;letter-spacing:.3em;border:1.5px dashed var(--ink);padding:12px;text-align:center;margin:12px 0 4px}
+.stamp{display:inline-block;border:2px solid var(--accent);color:var(--accent);padding:2px 12px;font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.1em;transform:rotate(-3deg);margin-bottom:12px}
+.cal{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:8px}
+.cal i{aspect-ratio:1;border:1px solid var(--line);border-radius:1px}.cal i.d{background:var(--ink);border-color:var(--ink)}.cal i.t{border-color:var(--accent);border-width:2px}
+nav.bot{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--bg);border-top:1px solid var(--ink);padding-bottom:env(safe-area-inset-bottom,0px);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+nav.bot button{padding:10px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--muted);border-top:3px solid transparent;margin-top:-1px;min-height:56px}
+nav.bot button.on{color:var(--ink);border-top-color:var(--accent)}
+nav.bot svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.proto{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center;padding:12px 20px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo">Porikkha<span>.</span></div>
+    <div class="tools"><span class="chip on" id="lang">EN</span><button class="chip" id="theme" aria-label="Toggle theme">Dark</button></div>
+  </header>
+  <main>
+    <!-- HOME -->
+    <section class="screen show" id="home">
+      <div class="stamp">7 day streak</div>
+      <h1>Good evening, Inan.<br>12 mistakes are due today.</h1>
+      <div class="cont">
+        <div class="row"><div><div class="eyebrow">Continue</div><h2>Physics · Newtonian Mechanics</h2></div><span class="mono muted">18/40</span></div>
+        <div class="bar"><i style="width:45%"></i></div>
+        <button class="btn" data-go="setup">Resume practice</button>
+      </div>
+      <div class="eyebrow" style="margin-bottom:8px">Subjects</div>
+      <div class="seg" id="srcseg"><button>Board</button><button>Admission</button><button class="on">Both</button></div>
+      <div style="margin-top:12px">
+        <button class="subj" style="--c:var(--phy)" data-go="setup"><b>Physics</b><span class="mono">24 chapters · 1,840 Qs</span></button>
+        <button class="subj" style="--c:var(--chem)" data-go="setup"><b>Chemistry</b><span class="mono">20 chapters · 1,512 Qs</span></button>
+        <button class="subj" style="--c:var(--math)" data-go="setup"><b>Math</b><span class="mono">22 chapters · 1,960 Qs</span></button>
+        <button class="subj" style="--c:var(--bio)" data-go="setup"><b>Biology</b><span class="mono">26 chapters · 2,104 Qs</span></button>
+      </div>
+      <hr class="rule">
+      <div class="eyebrow">This month</div>
+      <div class="cal" id="cal"></div>
+    </section>
+
+    <!-- SETUP -->
+    <section class="screen" id="setup">
+      <div class="eyebrow">Physics · Newtonian Mechanics</div>
+      <h1>Set up your practice</h1>
+      <div style="margin-top:16px">
+        <div class="field"><span>Number of MCQs</span><div class="step"><button id="m">−</button><span id="cnt">3</span><button id="p">+</button></div></div>
+        <div class="field"><span>Timer (5 minutes)</span><button class="tog on" id="t1" aria-label="Timer"></button></div>
+        <div class="field"><span>Negative marking <span class="mono muted">−0.25</span></span><button class="tog on" id="t2" aria-label="Negative marking"></button></div>
+      </div>
+      <p class="muted" style="margin:16px 0 20px">Wrong answers are saved to your mistakes list automatically.</p>
+      <button class="btn" id="start">Start practice</button>
+    </section>
+
+    <!-- PRACTICE -->
+    <section class="screen" id="practice">
+      <div class="qbar"><span id="qn">Q 1/3</span><span class="timer" id="tm">05:00</span></div>
+      <div class="eyebrow qtag" id="qt"></div>
+      <p class="qtext" id="qq"></p>
+      <div id="opts"></div>
+      <div class="note" id="note"><div class="eyebrow">Explanation</div><p id="exp"></p></div>
+      <div class="qfoot"><button class="btn ghost" id="skip">Skip</button><button class="btn" id="next">Submit</button></div>
+    </section>
+
+    <!-- RESULT -->
+    <section class="screen" id="result">
+      <div class="eyebrow">Session complete</div>
+      <div class="score" id="sc">0.00</div>
+      <p class="muted" id="sd"></p>
+      <div class="stats"><div><b id="rc" style="color:var(--ok)">0</b><span class="muted">Correct</span></div><div><b id="rw" style="color:var(--bad)">0</b><span class="muted">Wrong</span></div><div><b id="rs">0</b><span class="muted">Skipped</span></div></div>
+      <p class="muted" style="margin-bottom:20px">Wrong answers were added to your mistakes list. They will come back in 1, 3, 7 and 14 days.</p>
+      <button class="btn" data-go="weak">See weak zone</button>
+      <button class="btn ghost" style="margin-top:10px" data-go="home">Back to home</button>
+    </section>
+
+    <!-- WEAK -->
+    <section class="screen" id="weak">
+      <div class="eyebrow">Weak zone</div>
+      <h1>Fix these first.</h1>
+      <p class="muted" style="margin:8px 0 8px">Chapters with 15 or more attempts, worst first.</p>
+      <div id="wzl"></div>
+      <hr class="rule">
+      <div class="eyebrow">Study advice</div>
+      <p style="margin:6px 0 14px">Spend the next 3 days on Thermodynamics and Organic Basics. Do 15 questions each day, then retry your mistakes. Your Mechanics accuracy is improving, so keep it at 5 questions a day.</p>
+      <button class="btn ghost">Get new advice (2 left today)</button>
+    </section>
+
+    <!-- BATTLE -->
+    <section class="screen" id="battle">
+      <div class="eyebrow">Battle room</div>
+      <h1>Waiting for players</h1>
+      <div class="code">K7M2QX</div>
+      <p class="muted" style="margin-bottom:16px">Share this code. 10 MCQs · Physics · 20s each · negative marking on.</p>
+      <ul class="roll">
+        <li><span class="n">01</span><b>Inan</b><span class="tag" style="color:var(--accent)">Host</span></li>
+        <li><span class="n">02</span><span>Rafi</span><span class="s" style="color:var(--ok)">Ready</span></li>
+        <li><span class="n">03</span><span class="muted">Waiting…</span></li>
+        <li><span class="n">04</span><span class="muted">Waiting…</span></li>
+      </ul>
+      <button class="btn" style="margin-top:20px">Start battle</button>
+      <button class="btn ghost" style="margin-top:10px">Join a room instead</button>
+    </section>
+  </main>
+  <div class="proto">Design prototype · sample data only</div>
+  <nav class="bot" id="nav">
+    <button class="on" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Home</button>
+    <button data-go="setup"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h4"/></svg>Practice</button>
+    <button data-go="weak"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Weak zone</button>
+    <button data-go="battle"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M14 5h5v5M5 5l14 14"/></svg>Battle</button>
+  </nav>
+</div>
+<script>
+(function(){
+  var Q=[
+    {t:"Physics · Newtonian Mechanics · Board 2022",q:"A 2 kg body is acted on by a net force of 10 N. What is its acceleration?",o:["0.2 m/s²","5 m/s²","12 m/s²","20 m/s²"],a:1,e:"From F = ma, a = F/m = 10/2 = 5 m/s²."},
+    {t:"Physics · Newtonian Mechanics · Admission",q:"Which quantity stays constant for a projectile in the absence of air resistance?",o:["Vertical velocity","Speed","Horizontal velocity","Kinetic energy"],a:2,e:"No horizontal force acts, so the horizontal component of velocity does not change."},
+    {t:"Physics · Newtonian Mechanics · Board 2019",q:"The SI unit of momentum is:",o:["kg·m/s","N·m","kg·m/s²","J·s"],a:0,e:""}
+  ];
+  var $=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
+  var cur=0,sel=-1,done=false,res=[],count=3,timerOn=true,neg=true,secs=300,iv=null;
+  function go(id){
+    $$(".screen").forEach(function(s){s.classList.toggle("show",s.id===id)});
+    var map={home:"home",setup:"setup",practice:"setup",weak:"weak",battle:"battle",result:"weak"};
+    $$("#nav button").forEach(function(b){b.classList.toggle("on",b.dataset.go===map[id])});
+    if(id!=="practice"&&iv){clearInterval(iv);iv=null}
+    window.scrollTo(0,0);
+  }
+  $$("[data-go]").forEach(function(b){b.addEventListener("click",function(){go(b.dataset.go)})});
+  // calendar
+  var cal=$("#cal"),h="";for(var i=1;i<=28;i++){h+='<i class="'+(i<=7?"d":i===8?"t":"")+'"></i>'}cal.innerHTML=h;
+  // seg
+  $$("#srcseg button").forEach(function(b){b.addEventListener("click",function(){$$("#srcseg button").forEach(function(x){x.classList.remove("on")});b.classList.add("on")})});
+  // setup
+  $("#m").onclick=function(){count=Math.max(1,count-1);$("#cnt").textContent=count};
+  $("#p").onclick=function(){count=Math.min(3,count+1);$("#cnt").textContent=count};
+  $("#t1").onclick=function(){timerOn=!timerOn;this.classList.toggle("on",timerOn)};
+  $("#t2").onclick=function(){neg=!neg;this.classList.toggle("on",neg)};
+  $("#start").onclick=function(){cur=0;res=[];secs=300;go("practice");render();if(timerOn){iv=setInterval(tick,1000)}else{$("#tm").textContent="--:--";$("#tm").classList.remove("low")}};
+  function tick(){secs--;if(secs<=0){secs=0;finish();return}var m=("0"+Math.floor(secs/60)).slice(-2),s=("0"+secs%60).slice(-2);$("#tm").textContent=m+":"+s;$("#tm").classList.toggle("low",secs<=30)}
+  function render(){
+    var q=Q[cur];sel=-1;done=false;
+    $("#qn").textContent="Q "+(cur+1)+"/"+count;$("#qt").textContent=q.t;$("#qq").textContent=q.q;
+    $("#note").classList.remove("show");$("#next").textContent="Submit";$("#skip").style.display="";
+    $("#opts").innerHTML=q.o.map(function(o,i){return '<button class="opt" data-i="'+i+'"><span class="bub">'+"ABCD"[i]+'</span><span>'+o+'</span></button>'}).join("");
+    $$(".opt").forEach(function(b){b.onclick=function(){if(done)return;sel=+b.dataset.i;$$(".opt").forEach(function(x){x.classList.toggle("pick",x===b)})}});
+  }
+  $("#skip").onclick=function(){res.push(-1);advance()};
+  $("#next").onclick=function(){
+    var q=Q[cur];
+    if(!done){
+      if(sel<0)return;
+      done=true;res.push(sel);
+      $$(".opt").forEach(function(b,i){b.classList.remove("pick");if(i===q.a)b.classList.add("right");else if(i===sel)b.classList.add("wrong")});
+      if(q.e){$("#exp").textContent=q.e;$("#note").classList.add("show")}
+      $("#next").textContent=cur+1>=count?"Finish":"Next";$("#skip").style.display="none";
+    }else advance();
+  };
+  function advance(){if(cur+1>=count)finish();else{cur++;render()}}
+  function finish(){
+    var c=0,w=0,s=0;
+    for(var i=0;i<count;i++){var r=res[i];if(r===undefined||r===-1)s++;else if(r===Q[i].a)c++;else w++}
+    var sc=c-(neg?0.25*w:0);
+    $("#sc").textContent=sc.toFixed(2);$("#sd").textContent="You got "+c+" of "+count+" right"+(neg?", with −0.25 per wrong answer.":".");
+    $("#rc").textContent=c;$("#rw").textContent=w;$("#rs").textContent=s;go("result");
+  }
+  // weak zone
+  var W=[["Thermodynamics",32,"var(--bad)","Weak","↓"],["Organic Basics",41,"var(--bad)","Weak","→"],["Vectors",58,"var(--chem)","Average","↑"],["Newtonian Mechanics",71,"var(--chem)","Average","↑"],["Cell Division",86,"var(--ok)","Strong","→"]];
+  $("#wzl").innerHTML=W.map(function(x){return '<div class="wz"><div class="h"><span>'+x[0]+'</span><span class="mono">'+x[1]+'% '+x[4]+'</span></div><div class="wb"><i style="width:'+x[1]+'%;background:'+x[2]+'"></i></div><div class="tag" style="color:'+x[2]+';margin-top:6px">'+x[3]+'</div></div>'}).join("");
+  // theme + lang
+  var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;
+  function theme(){document.documentElement.setAttribute("data-theme",dark?"dark":"light");$("#theme").textContent=dark?"Light":"Dark"}
+  theme();$("#theme").onclick=function(){dark=!dark;theme()};
+  var bn=false;$("#lang").onclick=function(){bn=!bn;this.textContent=bn?"বাং":"EN"};
+})();
+</script>
+</body>
+</html>

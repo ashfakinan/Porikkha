@@ -69,6 +69,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [rawHtmlFiles, setRawHtmlFiles] = useState<string[]>([]);
   const [parsed, setParsed] = useState<ParsedMcqItem[]>([]);
   const [savingBatch, setSavingBatch] = useState(false);
+  const [uploadError, setUploadError] = useState('');
 
   // Bank filter state
   const [searchQ, setSearchQ] = useState('');
@@ -132,6 +133,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   );
 
   const runParse = (htmlStrings: string[], cfg: McqParserConfig) => {
+    setUploadError('');
     const combinedHashes = new Set(existingHashes);
     const results: ParsedMcqItem[] = [];
     htmlStrings.forEach((html) => {
@@ -142,15 +144,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       });
     });
     setParsed(results);
+    if (results.length === 0) {
+      setUploadError(
+        'No MCQs detected in the selected HTML file. Verify selectors or ensure the file contains quizData/DOM blocks.'
+      );
+    }
   };
 
-  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const files = Array.from(input.files || []);
     if (files.length === 0) return;
-    Promise.all(files.map((f) => f.text())).then((texts) => {
+    try {
+      const texts = await Promise.all(files.map((f) => f.text()));
+      input.value = '';
       setRawHtmlFiles(texts);
       runParse(texts, parserCfg);
-    });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Failed to read selected HTML file.');
+    }
   };
 
   const handleSampleFile = () => {
@@ -159,12 +171,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     runParse(texts, parserCfg);
   };
 
+  const handleLoadVectorSheet = async () => {
+    setUploadError('');
+    try {
+      const res = await fetch('/assets/aistudio/mcq_93710e5e.html');
+      if (!res.ok) throw new Error('Could not load Vector MCQ HTML sheet.');
+      const html = await res.text();
+      setSubject('Physics');
+      setChapter('Vector (ভেক্টর)');
+      setSource('board');
+      setExamName('Board MCQ Sheet (Book 1)');
+      setYear('2024');
+      setRawHtmlFiles([html]);
+      runParse([html], parserCfg);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Failed to load Vector MCQ sheet.');
+    }
+  };
+
   const readyItems = parsed.filter((p) => p.issues.length === 0);
 
   const handleSaveBatch = async () => {
     if (readyItems.length === 0) return;
     setSavingBatch(true);
+    setUploadError('');
     try {
+      const safeChapter = (chapter.trim() || 'General').slice(0, 120);
+      const safeExam = examName.trim().slice(0, 120);
+      const safeYear = year.trim().slice(0, 20);
       // Firestore batches support up to 500 writes per batch
       for (let i = 0; i < readyItems.length; i += 400) {
         const chunk = readyItems.slice(i, i + 400);
@@ -173,10 +207,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           const ref = doc(collection(db, 'questions'));
           batch.set(ref, {
             subject,
-            chapter: chapter.trim() || 'General',
+            chapter: safeChapter,
             source,
-            examName: examName.trim(),
-            year: year.trim(),
+            examName: safeExam,
+            year: safeYear,
             question: item.question.slice(0, 4000),
             options: item.options.slice(0, 4).map((o) => o.slice(0, 1000)),
             correctIndex: item.correctIndex,
@@ -187,12 +221,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         });
         await batch.commit();
       }
-      showToast(`${readyItems.length} questions saved to ${subject} · ${chapter}`);
+      showToast(`${readyItems.length} questions saved to ${subject} · ${safeChapter}`);
       setParsed([]);
       setRawHtmlFiles([]);
       await onReloadData();
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'questions');
+      try {
+        handleFirestoreError(error, OperationType.WRITE, 'questions');
+      } catch (wrapped) {
+        setUploadError(
+          wrapped instanceof Error
+            ? wrapped.message
+            : 'Failed to save batch to Firestore. Check admin permissions.'
+        );
+      }
     } finally {
       setSavingBatch(false);
     }
@@ -491,10 +533,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     onChange={handleFilesSelected}
                   />
                 </label>
+                <button type="button" className="porikkha-btn ghost sm" onClick={handleLoadVectorSheet}>
+                  Load Vector Sheet (130 Qs)
+                </button>
                 <button type="button" className="porikkha-btn ghost sm" onClick={handleSampleFile}>
                   Use sample file
                 </button>
               </div>
+              {uploadError && (
+                <p className="text-xs mt-3 text-left" style={{ color: 'var(--bad)' }}>
+                  {uploadError}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">

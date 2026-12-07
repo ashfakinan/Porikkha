@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ভেক্টর — বোর্ড MCQ শিট (বই ১ - সম্পূর্ণ)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- MathJax for rendering mathematical equations -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <style>
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: #f8fafc;
+        }
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateX(4px);
+        }
+        /* Custom scrollbar for topic filter */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Sticky Header -->
+    <header class="bg-gradient-to-r from-indigo-800 via-indigo-700 to-blue-600 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight">ভেক্টর — বোর্ড MCQ শিট (বই ১ - সম্পূর্ণ)</h1>
+                <p class="text-indigo-100 text-xs sm:text-sm">পদার্থবিজ্ঞান ১ম পত্র • দ্বিতীয় অধ্যায় (বইয়ের ১ থেকে ১৪৬ নং প্রশ্নের সবগুলো)</p>
+            </div>
+            <div class="flex items-center gap-3 bg-white/15 backdrop-blur-sm px-4 py-1.5 rounded-xl border border-white/20">
+                <div class="text-center">
+                    <span class="block text-[11px] text-indigo-100">স্কোর</span>
+                    <span id="score-display" class="font-bold text-base sm:text-lg text-emerald-300">0</span>
+                </div>
+                <div class="h-6 w-px bg-white/20"></div>
+                <div class="text-center">
+                    <span class="block text-[11px] text-indigo-100">উত্তরিত</span>
+                    <span id="answered-display" class="font-bold text-base sm:text-lg">0 / 0</span>
+                </div>
+                <button onclick="resetQuiz()" class="ml-2 bg-white text-indigo-800 hover:bg-indigo-50 text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm transition">
+                    রিসেট
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Controls: Search & Category Filters -->
+    <div class="max-w-5xl mx-auto px-4 pt-5 space-y-3">
+        <!-- Search Bar -->
+        <div class="relative">
+            <input type="text" id="search-input" onkeyup="handleSearch()" placeholder="প্রশ্ন, টপিক বা বইয়ের নম্বর (যেমন: 44, টর্ক, নদী) লিখে খুঁজুন..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm shadow-sm">
+            <svg class="w-5 h-5 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        </div>
+
+        <!-- Category Buttons -->
+        <div class="flex flex-wrap gap-2 items-center" id="filter-container">
+            <button onclick="filterQuestions('all')" class="filter-btn active bg-indigo-600 text-white px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium shadow-sm transition" data-cat="all">সবগুলো প্রশ্ন (<span id="count-all">0</span>)</button>
+            <button onclick="filterQuestions('concept')" class="filter-btn bg-white text-slate-600 hover:bg-slate-100 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-slate-200 transition" data-cat="concept">ভাগ ১: ধারণাভিত্তিক (<span id="count-concept">0</span>)</button>
+            <button onclick="filterQuestions('math')" class="filter-btn bg-white text-slate-600 hover:bg-slate-100 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-slate-200 transition" data-cat="math">ভাগ ২: গাণিতিক (<span id="count-math">0</span>)</button>
+        </div>
+    </div>
+
+    <!-- Main Quiz Container -->
+    <main class="max-w-5xl mx-auto px-4 py-6 space-y-5" id="quiz-container">
+        <!-- Questions injected here -->
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-5xl mx-auto px-4 py-8 text-center text-slate-500 text-sm border-t border-slate-200 mt-10">
+        <p>ভেক্টর — বোর্ড MCQ শিট (বই ১)-এর সম্পূর্ণ প্রশ্নাবলি অবলম্বনে নির্মিত</p>
+    </footer>
+
+    <script>
+        const quizData = [
+            // ================= ভাগ ১: মুখস্থ ও ধারণাভিত্তিক =================
+            // ১. ভেক্টর
+            {
+                id: 1, ref: "[1, 7]", category: "concept", topic: "১. ভেক্টর",
+                question: "নিচের কোনটি ভেক্টর রাশি নয় (স্কেলার রাশি)?",
+                options: ["গ্রেডিয়েন্ট", "কার্ল", "ডাইভারজেন্স", "চৌম্বক প্রাবল্য"],
+                answer: 2,
+                explanation: "ভেক্টর ক্ষেত্রের ডাইভারজেন্স ($\\nabla \\cdot \\vec{V}$) দুটি ভেক্টরের ডট গুণফল, তাই এটি স্কেলার রাশি। গ্রেডিয়েন্ট ও কার্ল ভেক্টর রাশি।"
+            },
+            {
+                id: 2, ref: "[2, 8]", category: "concept", topic: "১. ভেক্টর",
+                question: "নিচের কোনটি একটি স্কেলার রাশি?",
+                options: ["সরণ", "কাজ", "ভরবেগ", "ওজন"],
+                answer: 1,
+                explanation: "$W = \\vec{F} \\cdot \\vec{s}$, দুটি ভেক্টরের ডট গুণফল সর্বদা স্কেলার রাশি হয়।"
+            },
+            {
+                id: 3, ref: "[3]", category: "concept", topic: "১. ভেক্টর",
+                question: "নিচের কোনটি ভেক্টর রাশি?",
+                options: ["তড়িৎ প্রবাহ", "তড়িৎ বিভব", "ক্ষুদ্র ক্ষেত্রফল", "কাজ"],
+                answer: 2,
+                explanation: "ক্ষেত্রফল একটি ভেক্টর রাশি (যার দিক তলের অভিলম্ব বরাবর); তড়িৎ প্রবাহ, বিভব ও কাজ স্কেলার রাশি।"
+            },
+            {
+                id: 4, ref: "[4]", category: "concept", topic: "১. ভেক্টর",
+                question: "নিচের কোন রাশিগুলোর সবগুলোই ভেক্টর?",
+                options: ["চৌম্বক ক্ষেত্র, টর্ক, অতি ক্ষুদ্র কৌণিক সরণ", "ভর, আয়তন, ত্বরণ", "বিভব, বেগ, বল", "তড়িৎ প্রবাহ, ওজন, সরণ"],
+                answer: 0,
+                explanation: "চৌম্বক ক্ষেত্র, টর্ক এবং অতি ক্ষুদ্র কৌণিক সরণ ভেক্টর রাশি। (উল্লেখ্য: বৃহৎ কৌণিক সরণ স্কেলারের মতো আচরণ করে)।"
+            },
+            {
+                id: 5, ref: "[5]", category: "concept", topic: "১. ভেক্টর",
+                question: "স্কেলার ক্ষেত্রের সাথে সংশ্লিষ্ট রাশি কোনটি?",
+                options: ["মহাকর্ষীয় প্রাবল্য", "মহাকর্ষীয় বিভব", "বৈদ্যুতিক প্রাবল্য", "চৌম্বক ক্ষেত্র"],
+                answer: 1,
+                explanation: "মহাকর্ষীয় বিভব একটি স্কেলার রাশি, তাই এটি স্কেলার ক্ষেত্রের সাথে সংশ্লিষ্ট।"
+            },
+            {
+                id: 6, ref: "[6]", category: "concept", topic: "১. ভেক্টর",
+                question: "নিচের কোনটি ভেক্টর রাশির উদাহরণ?",
+                options: ["ভর", "আয়তন", "টর্ক", "কাজ"],
+                answer: 2,
+                explanation: "টর্ক একটি ভেক্টর রাশি। ভর ও আয়তন স্কেলার রাশি।"
+            },
+
+            // ২. ভেক্টর প্রকাশ
+            {
+                id: 7, ref: "[9, 89]", category: "concept", topic: "২. ভেক্টর প্রকাশ",
+                question: "ব্যাসার্ধ ভেক্টর ও প্রযুক্ত বলের ভেক্টর গুণফলকে কী বলে?",
+                options: ["কাজ", "টর্ক", "ভরবেগ", "ক্ষমতা"],
+                answer: 1,
+                explanation: "অক্ষের সাপেক্ষে ঘূর্ণনরত বস্তুর অবস্থান ভেক্টর ($\\vec{r}$) ও প্রযুক্ত বলের ($\\vec{F}$) ভেক্টর গুণফলই টর্ক ($\\vec{\\tau} = \\vec{r} \\times \\vec{F}$)"
+            },
+            {
+                id: 8, ref: "[10]", category: "concept", topic: "২. ভেক্টর প্রকাশ",
+                question: "প্রকাশ করতে মান ও দিক দুটোই লাগে নিচের কোন রাশিটির?",
+                options: ["কাজ", "ভর", "বল", "সময়"],
+                answer: 2,
+                explanation: "বল একটি ভেক্টর রাশি, তাই একে সম্পূর্ণরূপে প্রকাশ করতে মান ও দিক উভয়েরই প্রয়োজন হয়।"
+            },
+
+            // ৩. বিশেষ ভেক্টর
+            {
+                id: 9, ref: "[12]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "যেসব ভেক্টরের পাদবিন্দু অভিন্ন তাদের কী বলে?",
+                options: ["সমরেখ ভেক্টর", "সমপ্রারম্ভিক ভেক্টর", "স্বাধীন ভেক্টর", "বিপ্রতীপ ভেক্টর"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 10, ref: "[13]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "যে ভেক্টরের প্রাথমিক ও চূড়ান্ত বিন্দু একই তাকে কী বলে?",
+                options: ["একক ভেক্টর", "শূন্য (নাল) ভেক্টর", "অবস্থান ভেক্টর", "সঠিক ভেক্টর"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 11, ref: "[14]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "$\\vec{P}$ এবং $-\\vec{P}$ (ঋণ ভেক্টর)-এর লব্ধির মান কত?",
+                options: ["$2P$", "$P$", "$0$", "$P^2$"],
+                answer: 2,
+                explanation: "কারণ $\\vec{P} + (-\\vec{P}) = 0$।"
+            },
+            {
+                id: 12, ref: "[15]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "কোন ভেক্টরকে অকার্যকর ভেক্টরও বলা হয়?",
+                options: ["স্বাধীন ভেক্টর", "নাল ভেক্টর", "সীমাবদ্ধ ভেক্টর", "সদৃশ ভেক্টর"],
+                answer: 1,
+                explanation: "নাল বা শূন্য ভেক্টরের পাদবিন্দু ও শীর্ষবিন্দু একই, এর মান শূন্য এবং কোনো সুনির্দিষ্ট দিক নেই।"
+            },
+            {
+                id: 13, ref: "[16]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "যে ভেক্টরের পাদবিন্দু সুনির্দিষ্ট নয় তাকে কী বলে?",
+                options: ["সীমাবদ্ধ ভেক্টর", "স্বাধীন (মুক্ত) ভেক্টর", "অবস্থান ভেক্টর", "সমতলীয় ভেক্টর"],
+                answer: 1,
+                explanation: "মান ও দিক ঠিক রেখে যে ভেক্টরের পাদবিন্দু ইচ্ছেমতো নেওয়া যায় তাকে স্বাধীন ভেক্টর বলে।"
+            },
+            {
+                id: 14, ref: "[17]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "নিচের কোনটি সঠিক ভেক্টর (Proper Vector) নয়?",
+                options: ["একক ভেক্টর", "নাল ভেক্টর", "সরণ ভেক্টর", "বেগ ভেক্টর"],
+                answer: 1,
+                explanation: "যে ভেক্টরের মান শূন্য নয় তাকে সঠিক ভেক্টর বলে। নাল ভেক্টরের মান শূন্য।"
+            },
+            {
+                id: 15, ref: "[18]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "$\\vec{A} = -5\\hat{j}$ হলে $\\vec{A}$-এর দিক কোন দিকে?",
+                options: ["+X অক্ষ বরাবর", "-X অক্ষ বরাবর", "+Y অক্ষ বরাবর", "-Y অক্ষ বরাবর"],
+                answer: 3,
+                explanation: "ঋণ চিহ্ন মানে বিপরীত দিক, এবং $\\hat{j}$ হলো Y অক্ষের একক ভেক্টর।"
+            },
+            {
+                id: 16, ref: "[19]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "একই দিকে ক্রিয়াশীল সমজাতীয় অসমমানের ভেক্টরকে কী বলে?",
+                options: ["সমান ভেক্টর", "সদৃশ ভেক্টর", "বিসদৃশ ভেক্টর", "বিপ্রতীপ ভেক্টর"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 17, ref: "[22]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "সমজাতীয় অসমমানের ও বিপরীতমুখী ভেক্টরকে কী বলে?",
+                options: ["সদৃশ ভেক্টর", "বিসদৃশ ভেক্টর", "ঋণ ভেক্টর", "সমান ভেক্টর"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 18, ref: "[23]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "$\\vec{A} = 2\\hat{j}$ এবং $\\vec{B} = \\frac{1}{2}\\hat{j}$ হলে নিচের কোনটি সঠিক?",
+                options: ["সদৃশ ও বিপ্রতীপ ভেক্টর", "বিসদৃশ ও সমান ভেক্টর", "শুধু বিসদৃশ ভেক্টর", "লম্ব ভেক্টর"],
+                answer: 0,
+                explanation: "সমজাতীয় অসম মানের ভেক্টর একই দিকে ক্রিয়া করলে সদৃশ; এবং সমান্তরাল ভেক্টরের একটির মান অপরটির বিপ্রতীপ ($2$ এবং $1/2$) হলে বিপ্রতীপ ভেক্টর।"
+            },
+            {
+                id: 19, ref: "[24]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "সমান ভেক্টরের বৈশিষ্ট্য কোনগুলো? (i) সমজাতীয় রাশি (ii) মান সমান (iii) দিক একই",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 3,
+                explanation: ""
+            },
+            {
+                id: 20, ref: "[25]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "শূন্য ভেক্টরের ক্ষেত্রে— (i) সুনির্দিষ্ট দিক নেই (ii) সমবেগের বস্তুর ত্বরণ শূন্য ভেক্টর দিয়ে প্রকাশ হয় (iii) আদিবিন্দু ও শেষবিন্দু একই। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 3,
+                explanation: "কোনো ভেক্টরের সাথে তার বিপরীত ভেক্টর যোগ করলেও নাল বা শূন্য ভেক্টর পাওয়া যায়।"
+            },
+            {
+                id: 21, ref: "[26]", category: "concept", topic: "৩. বিশেষ ভেক্টর",
+                question: "$\\vec{A} = -2\\vec{B}$ হলে $\\vec{A}$ ও $\\vec{B}$ কীরূপ ভেক্টর? (i) সদৃশ (ii) বিসদৃশ (iii) সমরেখ",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 1,
+                explanation: "বিপরীতমুখী এবং একই সরলরেখায় বা সমান্তরালে ক্রিয়া করে, তাই এরা বিসদৃশ ও সমরেখ (সদৃশ নয়)।"
+            },
+
+            // ৪. ভেক্টর রাশির জ্যামিতিক যোজন নিয়ম
+            {
+                id: 22, ref: "[28]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "ভেক্টর ত্রিভুজ সূত্র অনুযায়ী $\\vec{Q} + \\vec{R} = \\vec{P}$ হলে নিচের কোনটি সঠিক?",
+                options: ["$\\vec{P} + \\vec{Q} + \\vec{R} = 0$", "$\\vec{P} - \\vec{Q} - \\vec{R} = 0$", "$\\vec{P} - \\vec{Q} + \\vec{R} = 0$", "$\\vec{Q} - \\vec{R} = \\vec{P}$"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 23, ref: "[29]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "জ্যামিতিক পদ্ধতিতে ভেক্টর যোগের সূত্র কয়টি?",
+                options: ["৩টি", "৪টি", "৫টি", "৬টি"],
+                answer: 2,
+                explanation: "সূত্র ৫টি: সাধারণ নিয়ম, ত্রিভুজ সূত্র, বহুভুজ সূত্র, সামান্তরিক সূত্র এবং উপাংশ সূত্র।"
+            },
+            {
+                id: 24, ref: "[30]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "$\\vec{A} + \\vec{B} = \\vec{A} - \\vec{B}$ হওয়ার শর্ত কী?",
+                options: ["$\\vec{A} = 0$", "$\\vec{B} = 0$", "$\\vec{A} = \\vec{B}$", "$\\vec{A} = -\\vec{B}$"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 25, ref: "[31]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "$|\\vec{R}| = |\\vec{A} + \\vec{B}| = 0$ হলে মূল ভেক্টর দুটি কীরূপ?",
+                options: ["সমান ও সমমুখী", "সমান ও বিপরীতমুখী", "পরস্পর লম্ব", "অসমান ও বিপরীতমুখী"],
+                answer: 1,
+                explanation: "কারণ $\\vec{R} = \\vec{A} + (-\\vec{A}) = 0$।"
+            },
+            {
+                id: 26, ref: "[32]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "দুটি ভেক্টর $\\vec{P}$ ও $\\vec{Q}$-এর লব্ধির সর্বনিম্ন মান কোনটি?",
+                options: ["$|P| + |Q|$", "$|P| - |Q|$", "$\\sqrt{P^2 + Q^2}$", "$0$"],
+                answer: 1,
+                explanation: "যখন মধ্যবর্তী কোণ $\\theta = 180^\\circ$ হয়, তখন লব্ধির মান সর্বনিম্ন $|P| - |Q|$ হয়।"
+            },
+            {
+                id: 27, ref: "[33]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "$\\vec{Z} = \\vec{X} - \\vec{Y}$ নির্দেশক ভেক্টর ত্রিভুজটি কোন আকারে আঁকা হয়?",
+                options: ["$\\vec{Z} = \\vec{X} + \\vec{Y}$", "$\\vec{Z} = \\vec{X} + (-\\vec{Y})$", "$\\vec{X} + \\vec{Y} + \\vec{Z} = 0$", "$\\vec{Y} = \\vec{X} + \\vec{Z}$"],
+                answer: 1,
+                explanation: "$\\vec{X}$-এর শীর্ষবিন্দুতে $-\\vec{Y}$-এর পাদবিন্দু বসিয়ে ত্রিভুজ সূত্র প্রয়োগ করলে $\\vec{Z} = \\vec{X} + (-\\vec{Y})$ পাওয়া যায়।"
+            },
+            {
+                id: 28, ref: "[35]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "দুটি ভেক্টরের লব্ধির মান সর্বোচ্চ হয় যখন এদের মধ্যবর্তী কোণ—",
+                options: ["$0^\\circ$", "$45^\\circ$", "$90^\\circ$", "$180^\\circ$"],
+                answer: 0,
+                explanation: ""
+            },
+            {
+                id: 29, ref: "[36]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "ত্রিভুজ ABC-তে $\\vec{AB} + \\vec{BC} = \\vec{AC}$ হলে নিচের কোনটি সঠিক?",
+                options: ["$\\vec{AB} - \\vec{AC} = \\vec{BC}$", "$\\vec{AC} - \\vec{AB} = \\vec{BC}$", "$\\vec{AB} + \\vec{AC} = \\vec{BC}$", "$\\vec{BC} - \\vec{AC} = \\vec{AB}$"],
+                answer: 1,
+                explanation: "$\\vec{AB} + \\vec{BC} = \\vec{AC} \\Rightarrow \\vec{AC} - \\vec{AB} = \\vec{BC}$।"
+            },
+            {
+                id: 30, ref: "[37]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "ত্রিভুজ LMN-এ $\\vec{L} + \\vec{M} = \\vec{N}$ হলে কোনটি সঠিক?",
+                options: ["$\\vec{L} + \\vec{M} + \\vec{N} = 0$", "$\\vec{L} + \\vec{M} - \\vec{N} = 0$", "$\\vec{L} - \\vec{M} - \\vec{N} = 0$", "$\\vec{N} + \\vec{M} = \\vec{L}$"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 31, ref: "[38]", category: "concept", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "সাধারণ নিয়মে ভেক্টর যোগের ক্ষেত্রে— (i) ভেক্টরকে সমান্তরালভাবে নতুন অবস্থানে সরানো যায় (ii) B-এর আদিবিন্দু A-এর শীর্ষে বসিয়ে A-এর আদিবিন্দু থেকে B-এর শীর্ষে সরলরেখা টানা হয়। কোনটি সঠিক?",
+                options: ["শুধু i", "শুধু ii", "i ও ii উভয়ই", "কোনোটিই নয়"],
+                answer: 2,
+                explanation: ""
+            },
+
+            // ৫. লম্বাংশের সাহায্যে ভেক্টর রাশির যোজন ও বিয়োজন
+            {
+                id: 32, ref: "[39]", category: "concept", topic: "৫. নদী ও লম্বাংশ",
+                question: "স্রোতযুক্ত নদীতে সর্বনিম্ন সময়ে পার হতে স্রোতের সাথে কত কোণে যাত্রা শুরু করতে হবে?",
+                options: ["$0^\\circ$", "$60^\\circ$", "$90^\\circ$", "$120^\\circ$"],
+                answer: 2,
+                explanation: ""
+            },
+            {
+                id: 33, ref: "[49]", category: "concept", topic: "৫. নদী ও লম্বাংশ",
+                question: "গুণ টানা ট্রলারের রশির টান $T$-এর ক্ষেত্রে— (i) $T\\cos\\theta$ ট্রলারের হাল দ্বারা নাকচ হয় (ii) $T\\sin\\theta$ ট্রলারকে সামনে এগিয়ে নেয় (iii) $\\theta$ কমলে বেগ বাড়ে। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 0,
+                explanation: "$\\theta$ কমলে $T\\sin\\theta$ কমে, তাই ট্রলারের সামনের দিকের বেগ কমে (বাড়ে না)।"
+            },
+            {
+                id: 34, ref: "[50]", category: "concept", topic: "৫. নদী ও লম্বাংশ",
+                question: "স্রোতের বেগ $P = 9\\text{ km h}^{-1}$-কে নাকচ করতে নৌকার বেগ $Q$-এর বিপরীতমুখী উপাংশের মান কত হতে হবে?",
+                options: ["$0\\text{ km h}^{-1}$", "$4.5\\text{ km h}^{-1}$", "$9\\text{ km h}^{-1}$", "$18\\text{ km h}^{-1}$"],
+                answer: 2,
+                explanation: "$Q$-এর উপাংশের মান $P$-এর সমান ($9\\text{ km h}^{-1}$) হলে স্রোতের বেগ $P$ নাকচ হয়।"
+            },
+            {
+                id: 35, ref: "[53]", category: "concept", topic: "৫. নদী ও লম্বাংশ",
+                question: "ন্যূনতম সময়ে নদী পার হওয়ার ক্ষেত্রে নিচের কোন তথ্যটি সঠিক?",
+                options: ["স্রোতের সাথে $120^\\circ$ কোণে ছাড়তে হয়", "ন্যূনতম সময় $t = d/v$ এবং নৌকা ভাটিতে ভেসে যায়", "নৌকা ঠিক বিপরীত বিন্দুতে পৌঁছায়", "ন্যূনতম সময় $t = d/\\sqrt{v^2-u^2}$"],
+                answer: 1,
+                explanation: "ন্যূনতম সময়ে পার হতে স্রোতের সাথে $90^\\circ$ কোণে ছাড়তে হয়, ন্যূনতম সময় $t = d/v$, এবং স্রোতের কারণে নৌকা ভাটিতে ভেসে যায়।"
+            },
+            {
+                id: 36, ref: "[59]", category: "concept", topic: "৫. নদী ও লম্বাংশ",
+                question: "দুই পাড় থেকে সমান বলে দড়ি দিয়ে টানা খাল পার হওয়া নৌকাটির ক্ষেত্রে কোনটি প্রযোজ্য?",
+                options: ["নৌকাটি এক পাড়ে ভিড়বে", "খালের মাঝ বরাবর নৌকাটি অগ্রসর হবে", "নৌকাটি স্থির থাকবে", "নৌকাটি ঘুরতে থাকবে"],
+                answer: 1,
+                explanation: ""
+            },
+
+            // ৭. স্কেলার গুণন ও ভেক্টর গুণন
+            {
+                id: 37, ref: "[71, 114]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "তিনটি ভেক্টর $\\vec{P}, \\vec{Q}, \\vec{R}$ একই তলে (সমতলীয়) থাকবে যদি—",
+                options: ["$\\vec{P} \\cdot (\\vec{Q} \\times \\vec{R}) = 0$", "$\\vec{P} \\times (\\vec{Q} \\times \\vec{R}) = 0$", "$\\vec{P} \\cdot \\vec{Q} = 0$", "$\\vec{P} + \\vec{Q} = \\vec{R}$"],
+                answer: 0,
+                explanation: "যেকোনো দুটির ক্রস গুণফলের সাথে তৃতীয়টির ডট গুণফল শূন্য হলে তিনটি ভেক্টর সমতলীয় হয় (অর্থাৎ $\\vec{A}\\cdot(\\vec{B}\\times\\vec{C}) = \\vec{B}\\cdot(\\vec{C}\\times\\vec{A}) = \\vec{C}\\cdot(\\vec{A}\\times\\vec{B}) = 0$)।"
+            },
+            {
+                id: 38, ref: "[73]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "দুটি ভেক্টরের ক্রস গুণফলের দিক কোন দিকে হয়?",
+                options: ["ভেক্টরদ্বয়ের সমান্তরালে", "গুণকৃত ভেক্টরদ্বয়ের তলের লম্ব বরাবর", "প্রথম ভেক্টরের দিকে", "দ্বিতীয় ভেক্টরের দিকে"],
+                answer: 1,
+                explanation: "ডানহাতি স্ক্রু নিয়মে গুণকৃত ভেক্টরদ্বয়ের তলের লম্ব বরাবর ক্রস গুণফলের দিক নির্দেশিত হয়।"
+            },
+            {
+                id: 39, ref: "[75]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "নিচের কোনটি ভেক্টরের বণ্টন সূত্র (Distributive Law)?",
+                options: ["$\\vec{P} + \\vec{Q} = \\vec{Q} + \\vec{P}$", "$(\\vec{P} + \\vec{Q}) + \\vec{R} = \\vec{P} + (\\vec{Q} + \\vec{R})$", "$m(\\vec{P} + \\vec{Q}) = m\\vec{P} + m\\vec{Q}$", "$\\vec{P} \\times \\vec{Q} = -(\\vec{Q} \\times \\vec{P})$"],
+                answer: 2,
+                explanation: ""
+            },
+            {
+                id: 40, ref: "[78, 86, 103]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{B}$-এর উপর $\\vec{A}$-এর লম্ব অভিক্ষেপ কোনটি?",
+                options: ["$B\\cos\\theta$", "$A\\cos\\theta$", "$A\\sin\\theta$", "$B\\sin\\theta$"],
+                answer: 1,
+                explanation: "$\\vec{B}$-এর উপর $\\vec{A}$-এর লম্ব অভিক্ষেপ $A\\cos\\theta = \\frac{\\vec{A} \\cdot \\vec{B}}{B}$। অনুরূপভাবে $\\vec{A}$-এর উপর $\\vec{B}$-এর লম্ব অভিক্ষেপ $B\\cos\\theta$।"
+            },
+            {
+                id: 41, ref: "[79]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "নিচের কোনটি স্কেলার রাশি?",
+                options: ["$\\vec{A} \\times \\vec{B}$", "$\\vec{A} \\cdot \\vec{B}$", "$\\vec{r} \\times \\vec{F}$", "$\\nabla \\times \\vec{V}$"],
+                answer: 1,
+                explanation: "ডট গুণফল স্কেলার, ক্রস গুণফল ভেক্টর।"
+            },
+            {
+                id: 42, ref: "[92]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "নিচের কোনটি একটি একক ভেক্টর?",
+                options: ["$\\hat{i} - \\hat{j} + \\hat{k}$", "$\\frac{\\hat{i} - \\hat{j} + \\hat{k}}{\\sqrt{3}}$", "$\\frac{\\hat{i} - \\hat{j} + \\hat{k}}{3}$", "$\\frac{\\hat{i} + \\hat{j}}{2}$"],
+                answer: 1,
+                explanation: "ভেক্টরটিকে তার মান $\\sqrt{1^2 + (-1)^2 + 1^2} = \\sqrt{3}$ দিয়ে ভাগ করলে একক ভেক্টর পাওয়া যায়।"
+            },
+            {
+                id: 43, ref: "[95]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} \\cdot \\vec{B} = 0$ হলে ভেক্টর দুটির মধ্যবর্তী কোণ কত?",
+                options: ["$0^\\circ$", "$45^\\circ$", "$90^\\circ$", "$180^\\circ$"],
+                answer: 2,
+                explanation: "ডট গুণফল শূন্য হলে ভেক্টর দুটি পরস্পর লম্ব ($\\theta = 90^\\circ$) হয়।"
+            },
+            {
+                id: 44, ref: "[106]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{P}$ ধনাত্মক X অক্ষ বরাবর এবং $\\vec{P} \\times \\vec{Q} = 0$ হলে $\\vec{Q}$ নিচের কোনটি হতে পারে?",
+                options: ["$2\\hat{j}$", "$-2\\hat{i}$", "$2\\hat{k}$", "$\\hat{i} + \\hat{j}$"],
+                answer: 1,
+                explanation: "সমান্তরাল বা বিপরীত সমান্তরাল ভেক্টরের ক্রস গুণফল শূন্য হয় ($\\hat{i} \\times \\hat{i} = 0$)।"
+            },
+            {
+                id: 45, ref: "[107, 109]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\hat{i}$ ও $\\hat{j}$ যে তলে আছে তার উপর লম্ব একক ভেক্টর কোনটি?",
+                options: ["$\\hat{i} \\cdot \\hat{j}$", "$\\hat{i} \\times \\hat{j}$ (বা $\\hat{k}$)", "$\\hat{i} + \\hat{j}$", "$\\hat{i} - \\hat{j}$"],
+                answer: 1,
+                explanation: "$\\hat{i} \\times \\hat{j} = \\hat{k}$, যা XY তলের উপর লম্ব।"
+            },
+            {
+                id: 46, ref: "[108]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$|\\vec{A} \\times \\vec{B}|^2 + |\\vec{A} \\cdot \\vec{B}|^2 = ?$",
+                options: ["$0$", "$A^2 + B^2$", "$|A|^2 |B|^2$", "$AB$"],
+                answer: 2,
+                explanation: "$A^2B^2\\sin^2\\theta + A^2B^2\\cos^2\\theta = A^2B^2(\\sin^2\\theta + \\cos^2\\theta) = |A|^2|B|^2$।"
+            },
+            {
+                id: 47, ref: "[112]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{M}$ ও $\\vec{N}$-এর তলের উপর লম্ব একক ভেক্টর কোনটি?",
+                options: ["$\\frac{\\vec{M} \\cdot \\vec{N}}{|M||N|}$", "$\\frac{\\vec{M} \\times \\vec{N}}{|\\vec{M} \\times \\vec{N}|}$", "$\\vec{M} \\times \\vec{N}$", "$\\frac{\\vec{M} + \\vec{N}}{|\\vec{M} + \\vec{N}|}$"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 48, ref: "[115]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{P}$ ও $\\vec{Q}$-এর ক্ষেত্রে— (i) $|\\vec{P} \\times \\vec{Q}|$ সামান্তরিকের ক্ষেত্রফল নির্দেশ করে (ii) $\\vec{P} \\times \\vec{Q}$ নতুন ভেক্টরের দিক নির্দেশ করে (iii) $|\\vec{P} \\times \\vec{Q}| = 0$ হলে $\\vec{P} \\perp \\vec{Q}$। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 0,
+                explanation: "$|\\vec{P} \\times \\vec{Q}| = 0$ হলে $\\vec{P} \\parallel \\vec{Q}$ (সমান্তরাল) হয়, লম্ব নয়।"
+            },
+            {
+                id: 49, ref: "[116, 118, 121, 123]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "ভেক্টরের ক্রস গুণন— (i) বিনিময় সূত্র মানে (ii) বণ্টন সূত্র মানে (iii) ডানহাতি স্ক্রু নিয়ম মানে। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 1,
+                explanation: "ভেক্টর যোগ ও ডট গুণন বিনিময় সূত্র মানে, কিন্তু ক্রস গুণন বিনিময় সূত্র মানে না ($\\vec{A} \\times \\vec{B} = -\\vec{B} \\times \\vec{A}$)।"
+            },
+            {
+                id: 50, ref: "[117]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "দুটি একক ভেক্টরের যোগফল একটি একক ভেক্টর হলে— (i) মধ্যবর্তী কোণ $120^\\circ$ (ii) লব্ধি কোণকে সমদ্বিখণ্ডিত করে ($60^\\circ$ করে) (iii) বিয়োগফলের মান $\\sqrt{3}$। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 3,
+                explanation: ""
+            },
+            {
+                id: 51, ref: "[119]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = \\hat{i} + \\hat{j}$, $\\vec{B} = \\hat{k}$ এবং $\\vec{C} = \\hat{i} - \\hat{j}$ হলে— (i) $\\vec{A}$ ও $\\vec{C}$ সমরেখ (ii) $\\vec{B} \\perp \\vec{C}$ (iii) $\\vec{A}$ ও $\\vec{B}$ অঘূর্ণনশীল। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 1,
+                explanation: "$\\vec{B} \\cdot \\vec{C} = 0$ তাই $\\vec{B} \\perp \\vec{C}$; $\\vec{A}$ ও $\\vec{B}$-এর উপাংশ ধ্রুব সংখ্যা হওয়ায় কার্ল শূন্য অর্থাৎ অঘূর্ণনশীল। $\\vec{A}$ ও $\\vec{C}$ একই রেখায় নেই।"
+            },
+            {
+                id: 52, ref: "[122]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "দুটি সদৃশ ভেক্টর $\\vec{A}$ ও $\\vec{B}$ একই বিন্দুতে ক্রিয়া করলে— (i) $\\theta = 90^\\circ$ (ii) $\\vec{A} \\times \\vec{B} = 0$ (iii) $|\\vec{A} + \\vec{B}| = A + B$। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 1,
+                explanation: "সদৃশ ভেক্টর একই দিকে ক্রিয়া করে তাই $\\theta = 0^\\circ$; ফলে $\\vec{A} \\times \\vec{B} = 0$ এবং লব্ধির মান $A + B$।"
+            },
+            {
+                id: 53, ref: "[124]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{P} \\cdot \\vec{Q} = -PQ$ হলে ভেক্টর দুটি কীরূপ? (i) সমান্তরাল (ii) বিপরীতমুখী (iii) পরস্পর লম্ব",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 0,
+                explanation: "$\\alpha = 180^\\circ$ হলে $\\vec{P} \\cdot \\vec{Q} = PQ\\cos 180^\\circ = -PQ$ অর্থাৎ ভেক্টর দুটি সমান্তরাল ও বিপরীতমুখী।"
+            },
+            {
+                id: 54, ref: "[125]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "পশ্চিম দেয়ালের ঘড়িতে 12টা 15 মিনিটে ঘণ্টার কাঁটা ($\\vec{P}$) ও মিনিটের কাঁটার ($\\vec{Q}$) ক্রস গুণফল $\\vec{P} \\times \\vec{Q}$-এর দিক কোন দিকে?",
+                options: ["পূর্ব দিকে", "পশ্চিম দিকে", "উত্তর দিকে", "দক্ষিণ দিকে"],
+                answer: 1,
+                explanation: "ডানহাতি স্ক্রু নিয়মে ঘড়ির ভেতরের দিকে, অর্থাৎ পশ্চিম দিকে।"
+            },
+            {
+                id: 55, ref: "[126]", category: "concept", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "ঘড়িতে ঠিক 12টা বাজলে ঘণ্টার কাঁটা ($\\vec{P}$) ও মিনিটের কাঁটার ($\\vec{Q}$) ক্রস গুণফল $\\vec{P} \\times \\vec{Q}$ কত?",
+                options: ["$PQ$", "$0$", "$-PQ$", "$1$"],
+                answer: 1,
+                explanation: "12টা বাজলে $\\vec{P}$ ও $\\vec{Q}$-এর মধ্যবর্তী কোণ $0^\\circ$ হয়, তাই $\\vec{P} \\times \\vec{Q} = 0$।"
+            },
+
+            // ৮, ৯, ১০. ক্যালকুলাস ও ভেক্টর অপারেটর
+            {
+                id: 56, ref: "[131]", category: "concept", topic: "৮. পদার্থবিজ্ঞানে ক্যালকুলাস",
+                question: "$\\frac{d}{dx}(\\tan x) = ?$",
+                options: ["$\\sec x$", "$\\sec^2 x$", "$\\cot x$", "$-\\sec^2 x$"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 57, ref: "[132]", category: "concept", topic: "৮. পদার্থবিজ্ঞানে ক্যালকুলাস",
+                question: "নিচের কোন দুটি শব্দ অভিন্ন অর্থ প্রকাশ করে?",
+                options: ["অন্তরীকরণ ও সমাকলন", "যোগজীকরণ ও সমাকলন", "ব্যবকলন ও যোগজীকরণ", "গ্রেডিয়েন্ট ও কার্ল"],
+                answer: 1,
+                explanation: "যোগজীকরণ = সমাকলন (Integration), এবং অন্তরীকরণ = অন্তরকলন = ব্যবকলন (Differentiation)।"
+            },
+            {
+                id: 58, ref: "[133]", category: "concept", topic: "৯. ভেক্টর ক্যালকুলাস",
+                question: "স্বাধীন চলক $t$ বদলালে ভেক্টর $\\vec{P}$ পরিবর্তিত হলে নিচের কোন সম্পর্কটি সঠিক?",
+                options: ["$\\vec{P} = \\text{ধ্রুবক}$", "$\\vec{P} = \\vec{P}(t)$", "$t = t(\\vec{P})$", "$\\frac{d\\vec{P}}{dt} = 0$"],
+                answer: 1,
+                explanation: "অর্থাৎ $\\vec{P}$ হলো $t$-এর অপেক্ষক (ফাংশন)।"
+            },
+            {
+                id: 59, ref: "[135]", category: "concept", topic: "৯. ভেক্টর ক্যালকুলাস",
+                question: "$\\vec{r} = \\hat{i}\\cos 5t + \\hat{j}\\sin 5t$ ভেক্টরের ক্ষেত্রটি— (i) সলিনয়ডাল (ii) অঘূর্ণনশীল (iii) ঘূর্ণনশীল। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "শুধু iii"],
+                answer: 0,
+                explanation: "এখানে $x, y, z$ না থাকায় $\\nabla \\cdot \\vec{r} = 0$ (সলিনয়ডাল) এবং $\\nabla \\times \\vec{r} = 0$ (অঘূর্ণনশীল)।"
+            },
+            {
+                id: 60, ref: "[137]", category: "concept", topic: "১০. ভেক্টর অপারেটর",
+                question: "$\\nabla \\cdot (\\nabla \\times \\vec{A}) = ?$",
+                options: ["$1$", "$0$", "$\\vec{A}$", "$-1$"],
+                answer: 1,
+                explanation: "কোনো ভেক্টর ক্ষেত্রের কার্লের ডাইভারজেন্স সবসময় শূন্য।"
+            },
+            {
+                id: 61, ref: "[138]", category: "concept", topic: "১০. ভেক্টর অপারেটর",
+                question: "ভেক্টর ক্ষেত্র $\\vec{V}$-এর কার্ল কোনটি?",
+                options: ["$\\nabla \\phi$", "$\\nabla \\cdot \\vec{V}$", "$\\nabla \\times \\vec{V}$", "$\\nabla^2 \\vec{V}$"],
+                answer: 2,
+                explanation: "কার্ল অর্থ ঘূর্ণন, যা $\\nabla \\times \\vec{V}$ দ্বারা প্রকাশ করা হয়।"
+            },
+            {
+                id: 62, ref: "[139]", category: "concept", topic: "১০. ভেক্টর অপারেটর",
+                question: "ব্যবকলনীয় স্কেলার ক্ষেত্র $\\varphi(x, y, z)$-এর সাথে $\\nabla$ অপারেটরের গুণফলকে কী বলে?",
+                options: ["ডাইভারজেন্স", "কার্ল", "গ্রেডিয়েন্ট", "ল্যাপ্লাসিয়ান"],
+                answer: 2,
+                explanation: "$\\text{grad } \\varphi = \\nabla \\varphi$।"
+            },
+            {
+                id: 63, ref: "[141]", category: "concept", topic: "১০. ভেক্টর অপারেটর",
+                question: "ভেক্টর ক্ষেত্র $\\vec{V}$ অঘূর্ণনশীল হবে যখন—",
+                options: ["$\\nabla \\cdot \\vec{V} = 0$", "$\\nabla \\times \\vec{V} = 0$", "$\\nabla \\vec{V} = 0$", "$\\nabla \\times \\vec{V} \\neq 0$"],
+                answer: 1,
+                explanation: ""
+            },
+            {
+                id: 64, ref: "[142, 143]", category: "concept", topic: "১০. ভেক্টর অপারেটর",
+                question: "$\\nabla \\cdot \\vec{V} = 0$ হলে ভেক্টর ক্ষেত্র $\\vec{V}$ কীরূপ হবে?",
+                options: ["অঘূর্ণনশীল", "সলিনয়ডাল (চোঙাকৃতি)", "সংরক্ষণশীল", "ঘূর্ণনশীল"],
+                answer: 1,
+                explanation: "ডাইভারজেন্স শূন্য হলে ক্ষেত্রটি সলিনয়ডাল হয়।"
+            },
+            {
+                id: 65, ref: "[144, 146]", category: "concept", topic: "১০. ভেক্টর অপারেটর",
+                question: "$\\nabla \\times \\vec{A} = 0$ (কার্ল শূন্য) হলে ভেক্টর ক্ষেত্রটি— (i) সলিনয়ডাল (ii) অঘূর্ণনশীল (iii) সংরক্ষণশীল। কোনটি সঠিক?",
+                options: ["i ও ii", "ii ও iii", "i ও iii", "i, ii ও iii"],
+                answer: 1,
+                explanation: "কার্ল শূন্য হলে ক্ষেত্রটি অঘূর্ণনশীল ও সংরক্ষণশীল হয়। সলিনয়ডাল হতে ডাইভারজেন্স শূন্য লাগে।"
+            },
+            {
+                id: 66, ref: "[145]", category: "concept", topic: "১০. ভেক্টর অপারেটর",
+                question: "কোনো ভেক্টর ক্ষেত্রের কার্ল শূন্য না হলে ($\\nabla \\times \\vec{V} \\neq 0$) ক্ষেত্রটি কীরূপ?",
+                options: ["অঘূর্ণনশীল ও সংরক্ষণশীল", "ঘূর্ণনশীল ও অসংরক্ষণশীল", "সলিনয়ডাল", "সুষম"],
+                answer: 1,
+                explanation: ""
+            },
+
+            // ================= ভাগ ২: গাণিতিক প্রশ্ন =================
+            {
+                id: 67, ref: "[11]", category: "math", topic: "২. ভেক্টর প্রকাশ",
+                question: "$\\vec{A} = 5\\hat{i} + 3\\hat{j} - 5\\hat{k}$ ভেক্টরটির ZX তলে মান কত হবে?",
+                options: ["$5$", "$5\\sqrt{2}$", "$\\sqrt{34}$", "$\\sqrt{59}$"],
+                answer: 1,
+                explanation: "ZX তলে ভেক্টরটির উপাংশ $5\\hat{i} - 5\\hat{k}$। মান = $\\sqrt{5^2 + (-5)^2} = \\sqrt{50} = 5\\sqrt{2}$।"
+            },
+            {
+                id: 68, ref: "[20, 60]", category: "math", topic: "৩. বিশেষ ভেক্টর",
+                question: "$\\frac{1}{2}\\hat{i} + \\frac{1}{2}\\hat{j} + m\\hat{k}$ একটি একক ভেক্টর হলে $m$-এর মান কত?",
+                options: ["$\\frac{1}{2}$", "$\\frac{1}{\\sqrt{2}}$", "$\\frac{\\sqrt{3}}{2}$", "$1$"],
+                answer: 1,
+                explanation: "$(\\frac{1}{2})^2 + (\\frac{1}{2})^2 + m^2 = 1 \\Rightarrow \\frac{1}{2} + m^2 = 1 \\Rightarrow m = \\frac{1}{\\sqrt{2}}$।"
+            },
+            {
+                id: 69, ref: "[21]", category: "math", topic: "৩. বিশেষ ভেক্টর",
+                question: "$\\hat{j} \\times (\\hat{j} \\times \\hat{k}) = ?$",
+                options: ["$\\hat{i}$", "$-\\hat{i}$", "$-\\hat{k}$", "$0$"],
+                answer: 2,
+                explanation: "$\\hat{j} \\times \\hat{k} = \\hat{i}$, এবং $\\hat{j} \\times \\hat{i} = -\\hat{k}$।"
+            },
+            {
+                id: 70, ref: "[27]", category: "math", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "দুটি ভেক্টরের লব্ধির মান $R$ একটি ভেক্টরের ($P$) মানের সমান এবং তার সাথে লম্ব। অন্য ভেক্টরটির মান কত?",
+                options: ["$P$", "$\\sqrt{2}P$", "$2P$", "$\\frac{P}{\\sqrt{2}}$"],
+                answer: 1,
+                explanation: "লব্ধি $R = P$ এবং $P$-এর সাথে লম্ব হওয়ায় সমকোণী ত্রিভুজ গঠিত হয়, যেখানে অন্য ভেক্টরটি অতিভুজ = $\\sqrt{P^2 + R^2} = \\sqrt{P^2 + P^2} = \\sqrt{2}P$।"
+            },
+            {
+                id: 71, ref: "[34]", category: "math", topic: "৪. ভেক্টর যোজন নিয়ম",
+                question: "দুইটি ভেক্টরের মান সমান। কোন কোণে এদের লব্ধি একটি ভেক্টরের মানের $\\sqrt{3}$ গুণ হবে?",
+                options: ["$30^\\circ$", "$60^\\circ$", "$90^\\circ$", "$120^\\circ$"],
+                answer: 1,
+                explanation: "$R = 2P\\cos(\\frac{\\alpha}{2}) \\Rightarrow \\sqrt{3}P = 2P\\cos(\\frac{\\alpha}{2}) \\Rightarrow \\cos(\\frac{\\alpha}{2}) = \\frac{\\sqrt{3}}{2} \\Rightarrow \\alpha = 60^\\circ$।"
+            },
+            {
+                id: 72, ref: "[40]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "একটি জাহাজ সোজা পূর্ব দিকে ঘণ্টায় $75\\text{ km}$ বেগে এবং অপর একটি জাহাজ সোজা উত্তর দিকে ঘণ্টায় $45\\text{ km}$ বেগে চলছে। প্রথম জাহাজের যাত্রীর নিকট দ্বিতীয় জাহাজটির বেগের দিক কোন দিকে হবে?",
+                options: [
+                    "পশ্চিমের সাথে উত্তরে $30.96^\\circ$ কোণে",
+                    "পূর্বের সাথে উত্তরে $30.96^\\circ$ কোণে",
+                    "উত্তরের সাথে পূর্বে $59.04^\\circ$ কোণে",
+                    "দক্ষিণ-পশ্চিম দিকে $45^\\circ$ কোণে"
+                ],
+                answer: 0,
+                explanation: "আপেক্ষিক বেগ $\\vec{v}_{21} = \\vec{v}_2 - \\vec{v}_1 = 45\\hat{j} - 75\\hat{i}$। এটি পশ্চিম (-X) ও উত্তর (+Y) দিকে ক্রিয়াশীল। পশ্চিমের সাথে কোণ $\\theta = \\tan^{-1}(\\frac{45}{75}) = 30.96^\\circ$।"
+            },
+            {
+                id: 73, ref: "[41]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "একটি ভেক্টর X-অক্ষের সাথে $30^\\circ$ কোণে ক্রিয়াশীল। Y-অক্ষ বরাবর উপাংশের মান $3$ একক হলে X-অক্ষ বরাবর উপাংশের মান কত?",
+                options: ["$3\\sqrt{3}$ একক", "$\\sqrt{3}$ একক", "$6$ একক", "$1.5$ একক"],
+                answer: 0,
+                explanation: "$F\\sin 30^\\circ = 3 \\Rightarrow F = 6$। অতএব X-অক্ষ বরাবর উপাংশ = $F\\cos 30^\\circ = 6 \\times \\frac{\\sqrt{3}}{2} = 3\\sqrt{3}$ একক।"
+            },
+            {
+                id: 74, ref: "[42]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "দুটি দিক রাশির প্রত্যেকটির মান $4$ একক। এরা যে কোনো বিন্দুতে পরস্পরের সাথে $120^\\circ$ কোণে ক্রিয়াশীল থাকলে এক্ষেত্রে কোনো একটি ভেক্টরের সাথে লব্ধির কোণ কত হবে?",
+                options: ["$30^\\circ$", "$45^\\circ$", "$60^\\circ$", "$90^\\circ$"],
+                answer: 2,
+                explanation: "সমমানের ভেক্টরের লব্ধি মধ্যবর্তী কোণকে সমদ্বিখণ্ডিত করে, তাই কোণ = $120^\\circ / 2 = 60^\\circ$।"
+            },
+            {
+                id: 75, ref: "[43]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "চিত্রে OABC আয়তক্ষেত্রের কর্ণ OB-এর প্রান্তবিন্দু B-এর স্থানাঙ্ক $(1, 1, 2)$ হলে (যেখানে OA এবং OC অক্ষ বরাবর), OABC ক্ষেত্রের ক্ষেত্রফল কত?",
+                options: ["$\\sqrt{2}$ বর্গ একক", "$\\sqrt{5}$ বর্গ একক", "$2$ বর্গ একক", "$\\sqrt{6}$ বর্গ একক"],
+                answer: 1,
+                explanation: "সন্নিহিত বাহু দুটি $\\vec{OA} = \\hat{i} + \\hat{j}$ (দৈর্ঘ্য $\\sqrt{2}$) এবং $\\vec{OC} = 2\\hat{k}$ (দৈর্ঘ্য $2$) অথবা $\\vec{OA}=\\hat{i}$ এবং $\\vec{OC}=\\hat{j}+2\\hat{k}$ (দৈর্ঘ্য $\\sqrt{5}$)। তাই ক্ষেত্রফল = $1 \\times \\sqrt{5} = \\sqrt{5}$ বর্গ একক।"
+            },
+            {
+                id: 76, ref: "[44]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "বহমান নদীতে স্রোতের বেগ $P = 9\\text{ km h}^{-1}$, নৌকার লব্ধি বেগ $R$ এবং নৌকার বেগ $Q$-এর মধ্যবর্তী কোণ $30^\\circ$। নৌকাটি আড়াআড়ি পথে নদী পার হলে নৌকার বেগ $Q$-এর মান কত?",
+                options: ["$9\\text{ km h}^{-1}$", "$18\\text{ km h}^{-1}$", "$9\\sqrt{3}\\text{ km h}^{-1}$", "$4.5\\text{ km h}^{-1}$"],
+                answer: 1,
+                explanation: "আড়াআড়ি পার হলে লব্ধি স্রোতের সাথে $90^\\circ$ কোণ করে। তাই $P$ ও $Q$-এর মধ্যবর্তী কোণ $90^\\circ + 30^\\circ = 120^\\circ$। এখন, $P + Q\\cos 120^\\circ = 0 \\Rightarrow 9 - 0.5Q = 0 \\Rightarrow Q = 18\\text{ km h}^{-1}$।"
+            },
+            {
+                id: 77, ref: "[45]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "$\\vec{A} = 3\\hat{i} - 4\\hat{j}$ এবং $\\vec{B} = -3\\hat{i} + 4\\hat{j}$ হলে লব্ধি $\\vec{R}$ কত এবং তা কোন ধরনের ভেক্টর?",
+                options: ["$0$, নাল ভেক্টর", "$6\\hat{i} - 8\\hat{j}$, সঠিক ভেক্টর", "$1$, একক ভেক্টর", "$10$, অবস্থান ভেক্টর"],
+                answer: 0,
+                explanation: "$\\vec{R} = \\vec{A} + \\vec{B} = (3-3)\\hat{i} + (-4+4)\\hat{j} = 0$, যা একটি নাল বা শূন্য ভেক্টর।"
+            },
+            {
+                id: 78, ref: "[46]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "চিত্রে $20\\text{ N}$ মানের একটি বল Z-অক্ষের সাথে $31^\\circ$ কোণে ক্রিয়াশীল। OZ বরাবর বলের উপাংশ কত?",
+                options: ["$10.3\\text{ N}$", "$17.14\\text{ N}$", "$20\\text{ N}$", "$14.14\\text{ N}$"],
+                answer: 1,
+                explanation: "OZ বরাবর উপাংশ = $20\\cos 31^\\circ = 20 \\times 0.857 = 17.14\\text{ N}$।"
+            },
+            {
+                id: 79, ref: "[47]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "$10$ একক মানের একটি ভেক্টরকে দুটি লম্ব উপাংশে বিভক্ত করা হলো। একটির মান $8$ একক হলে অপরটির মান কত?",
+                options: ["$2$ একক", "$6$ একক", "$12$ একক", "$\\sqrt{164}$ একক"],
+                answer: 1,
+                explanation: "অপর উপাংশ = $\\sqrt{10^2 - 8^2} = \\sqrt{100 - 64} = \\sqrt{36} = 6$ একক।"
+            },
+            {
+                id: 80, ref: "[48]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "$6\\text{ N}$ ওজনের একটি বস্তুকে অনুভূমিকের সাথে $60^\\circ$ কোণে $6\\text{ N}$ বল দ্বারা টানা হচ্ছে। বস্তুটির আপাত ওজন কত?",
+                options: ["$6\\text{ N}$", "$3\\text{ N}$", "$0.804\\text{ N}$", "$3\\sqrt{3}\\text{ N}$"],
+                answer: 2,
+                explanation: "আপাত ওজন = $W - F\\sin 60^\\circ = 6 - 6 \\times \\frac{\\sqrt{3}}{2} = 6 - 5.196 = 0.804\\text{ N}$।"
+            },
+            {
+                id: 81, ref: "[51]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "নদীর প্রস্থ $d = 4\\text{ km}$, স্রোতের বেগ $P = 9\\text{ km h}^{-1}$, নৌকার বেগ $Q = 18\\text{ km h}^{-1}$। (i) ন্যূনতম দূরত্বে পার হওয়ার সময় $0.256\\text{ h}$ (ii) ন্যূনতম সময়ে পার হওয়ার সময় $0.22\\text{ h}$। কোনটি সঠিক?",
+                options: ["শুধু i", "শুধু ii", "i ও ii উভয়ই", "কোনোটিই নয়"],
+                answer: 2,
+                explanation: "(i) ন্যূনতম দূরত্বে সময় $t = \\frac{4}{\\sqrt{18^2 - 9^2}} = \\frac{4}{15.588} = 0.256\\text{ h}$। (ii) ন্যূনতম সময় $t_{min} = \\frac{4}{18} = 0.22\\text{ h}$।"
+            },
+            {
+                id: 82, ref: "[52]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "$4\\text{ km}$ প্রস্থবিশিষ্ট একটি নদীতে একটি ট্রলারের বেগ $20\\text{ km h}^{-1}$ এবং স্রোতের বেগ $12\\text{ km h}^{-1}$। ট্রলারটিকে ন্যূনতম দূরত্বে নদী পার হতে কত সময় লাগবে?",
+                options: ["$0.20\\text{ h}$", "$0.25\\text{ h}$", "$0.33\\text{ h}$", "$0.50\\text{ h}$"],
+                answer: 1,
+                explanation: "$t = \\frac{4}{\\sqrt{20^2 - 12^2}} = \\frac{4}{16} = 0.25\\text{ h}$।"
+            },
+            {
+                id: 83, ref: "[54]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "$6\\text{ m s}^{-1}$ বেগে প্রবাহিত নদীতে $12\\text{ m s}^{-1}$ বেগে সাঁতার কাটতে সক্ষম সাঁতারু $1.2\\text{ km}$ প্রস্থ নদীতে সাঁতার কাটে। সাঁতারু সর্বনিম্ন কত সময়ে নদী পাড়ি দিয়ে অপর পাড়ে পৌঁছাতে পারবে?",
+                options: ["$100\\text{ s}$", "$115.47\\text{ s}$", "$200\\text{ s}$", "$60\\text{ s}$"],
+                answer: 0,
+                explanation: "$t_{min} = \\frac{1200\\text{ m}}{12\\text{ m s}^{-1}} = 100\\text{ s}$।"
+            },
+            {
+                id: 84, ref: "[55]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "$6\\text{ m s}^{-1}$ বেগে প্রবাহিত নদীতে $12\\text{ m s}^{-1}$ বেগে সাঁতার কাটতে সক্ষম সাঁতারুকে সর্বনিম্ন পথে নদী পাড়ি দিতে স্রোতের সাথে কত কোণে সাঁতার কাটতে হবে?",
+                options: ["$60^\\circ$", "$90^\\circ$", "$120^\\circ$", "$150^\\circ$"],
+                answer: 2,
+                explanation: "$\\alpha = \\cos^{-1}(-\\frac{u}{v}) = \\cos^{-1}(-\\frac{6}{12}) = \\cos^{-1}(-0.5) = 120^\\circ$।"
+            },
+            {
+                id: 85, ref: "[56]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "ত্রিমাত্রিক স্থানাঙ্ক ব্যবস্থায় $Q(2, 2, 2)$ বিন্দু এবং $R$ বিন্দু XY তলে অবস্থিত ($Q$-এর লম্ব অভিক্ষেপ) হলে $\\vec{OR}$ ভেক্টরটি কত?",
+                options: ["$2\\hat{i} + 2\\hat{j}$", "$2\\hat{i} + 2\\hat{k}$", "$2\\hat{j} + 2\\hat{k}$", "$2\\hat{i} + 2\\hat{j} + 2\\hat{k}$"],
+                answer: 0,
+                explanation: "XY তলে $z = 0$ হয়, তাই $R$-এর স্থানাঙ্ক $(2, 2, 0)$ এবং $\\vec{OR} = 2\\hat{i} + 2\\hat{j}$।"
+            },
+            {
+                id: 86, ref: "[57]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "উপরের তথ্যানুযায়ী (যেখানে $P(0,0,2)$ এবং $R(2,2,0)$) OPQR আয়তক্ষেত্রের ক্ষেত্রফল কত?",
+                options: ["$4$ বর্গ একক", "$4\\sqrt{2}$ বর্গ একক", "$2\\sqrt{2}$ বর্গ একক", "$8$ বর্গ একক"],
+                answer: 1,
+                explanation: "ক্ষেত্রফল = $|\\vec{OP} \\times \\vec{OR}| = |2\\hat{k} \\times (2\\hat{i} + 2\\hat{j})| = |4\\hat{j} - 4\\hat{i}| = \\sqrt{4^2 + (-4)^2} = 4\\sqrt{2}$ বর্গ একক।"
+            },
+            {
+                id: 87, ref: "[58]", category: "math", topic: "৫. নদী ও লম্বাংশ",
+                question: "O বিন্দু থেকে $\\vec{F}_1 = 3\\hat{i} - 2\\hat{j} + 5\\hat{k}$ এবং $\\vec{F}_2 = 2\\hat{i} + 3\\hat{j} + 5\\hat{k}$ বল প্রয়োগে দুজন ব্যক্তি নৌকা টানছে। $\\vec{F}_1$ ও $\\vec{F}_2$ ভেক্টরদ্বয়ের লব্ধির মান কত?",
+                options: ["$\\sqrt{126}$", "$\\sqrt{106}$", "$\\sqrt{26}$", "$12$"],
+                answer: 0,
+                explanation: "লব্ধি $\\vec{F} = \\vec{F}_1 + \\vec{F}_2 = 5\\hat{i} + \\hat{j} + 10\\hat{k}$। মান = $\\sqrt{5^2 + 1^2 + 10^2} = \\sqrt{126}$।"
+            },
+            {
+                id: 88, ref: "[61]", category: "math", topic: "৬. ত্রিমাত্রিক বিভাজন",
+                question: "$\\vec{F} = 2\\hat{i} + 3\\hat{j} - 4\\hat{k}$ বলটির ZX সমতলে মান কত?",
+                options: ["$\\sqrt{13}$", "$\\sqrt{20}$ (বা $2\\sqrt{5}$)", "$5$", "$\\sqrt{29}$"],
+                answer: 1,
+                explanation: "ZX সমতলে উপাংশ $2\\hat{i} - 4\\hat{k}$। মান = $\\sqrt{2^2 + (-4)^2} = \\sqrt{20} = 2\\sqrt{5}$।"
+            },
+            {
+                id: 89, ref: "[62]", category: "math", topic: "৬. ত্রিমাত্রিক বিভাজন",
+                question: "$3\\hat{i} - 4\\hat{j} + 12\\hat{k}$ ভেক্টরটির মান কত?",
+                options: ["$11$", "$13$", "$19$", "$5$"],
+                answer: 1,
+                explanation: "$\\sqrt{3^2 + (-4)^2 + 12^2} = \\sqrt{9 + 16 + 144} = \\sqrt{169} = 13$।"
+            },
+            {
+                id: 90, ref: "[63]", category: "math", topic: "৬. ত্রিমাত্রিক বিভাজন",
+                question: "$\\vec{P} = \\hat{i} - \\hat{j} - \\hat{k}$ হলে $\\vec{P}$-এর মান কত?",
+                options: ["$1$", "$\\sqrt{2}$", "$\\sqrt{3}$", "$3$"],
+                answer: 2,
+                explanation: "$\\sqrt{1^2 + (-1)^2 + (-1)^2} = \\sqrt{3}$।"
+            },
+            {
+                id: 91, ref: "[64]", category: "math", topic: "৬. ত্রিমাত্রিক বিভাজন",
+                question: "$P$ ও $Q$-এর স্থানাঙ্ক যথাক্রমে $(3, -2, 1)$ এবং $(3, -4, 5)$ হলে $\\vec{PQ}$-এর মান কত?",
+                options: ["$2\\sqrt{5}$", "$\\sqrt{12}$", "$6$", "$2$"],
+                answer: 0,
+                explanation: "$\\vec{PQ} = (3-3)\\hat{i} + (-4 - (-2))\\hat{j} + (5-1)\\hat{k} = -2\\hat{j} + 4\\hat{k}$। মান = $\\sqrt{(-2)^2 + 4^2} = \\sqrt{20} = 2\\sqrt{5}$।"
+            },
+            {
+                id: 92, ref: "[65]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$|\\vec{A} \\times \\vec{B}| = \\vec{A} \\cdot \\vec{B}$ হলে এদের মধ্যবর্তী কোণ কত?",
+                options: ["$30^\\circ$", "$45^\\circ$", "$60^\\circ$", "$90^\\circ$"],
+                answer: 1,
+                explanation: "$AB\\sin\\theta = AB\\cos\\theta \\Rightarrow \\tan\\theta = 1 \\Rightarrow \\theta = 45^\\circ$।"
+            },
+            {
+                id: 93, ref: "[66]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{P} = 2\\hat{i} + 3\\hat{j} - \\hat{k}$ এবং $\\vec{Q} = -4\\hat{i} + m\\hat{j} + 4\\hat{k}$ ভেক্টর দুটি লম্ব হলে $m$-এর মান কত?",
+                options: ["$4$", "$-4$", "$2$", "$6$"],
+                answer: 0,
+                explanation: "$\\vec{P} \\cdot \\vec{Q} = 0 \\Rightarrow -8 + 3m - 4 = 0 \\Rightarrow 3m = 12 \\Rightarrow m = 4$।"
+            },
+            {
+                id: 94, ref: "[67]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$n$-এর মান কত হলে $\\vec{P} = 2\\hat{i} + n\\hat{j} - 5\\hat{k}$ এবং $\\vec{Q} = 10\\hat{i} - 5\\hat{j} - 25\\hat{k}$ পরস্পর সমান্তরাল হবে?",
+                options: ["$1$", "$-1$", "$5$", "$-5$"],
+                answer: 1,
+                explanation: "$\\frac{2}{10} = \\frac{n}{-5} \\Rightarrow n = -1$।"
+            },
+            {
+                id: 95, ref: "[68]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$A(3, 2, 2)$ এবং $B(3, 2, -1)$ বিন্দুদ্বয়ের সংযোগকারী $\\vec{AB}$ ভেক্টরটির মান কত?",
+                options: ["$1$", "$2$", "$3$", "$4$"],
+                answer: 2,
+                explanation: "$\\vec{AB} = (3-3)\\hat{i} + (2-2)\\hat{j} + (-1-2)\\hat{k} = -3\\hat{k}$। মান = $3$।"
+            },
+            {
+                id: 96, ref: "[69]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = 2\\hat{i} + 2\\hat{j} - \\hat{k}$ এবং $\\vec{B} = 6\\hat{i} - 3\\hat{j} + 2\\hat{k}$ হলে $\\vec{A}$-এর উপর $\\vec{B}$-এর লম্ব অভিক্ষেপের মান কত?",
+                options: ["$\\frac{4}{3}$", "$\\frac{4}{7}$", "$3$", "$4$"],
+                answer: 0,
+                explanation: "$\\frac{\\vec{A} \\cdot \\vec{B}}{|A|} = \\frac{12 - 6 - 2}{\\sqrt{4 + 4 + 1}} = \\frac{4}{3}$।"
+            },
+            {
+                id: 97, ref: "[70, 97]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$|\\vec{A} + \\vec{B}| = |\\vec{A} - \\vec{B}|$ হলে ভেক্টরদ্বয়ের মধ্যবর্তী কোণ কত?",
+                options: ["$0^\\circ$", "$45^\\circ$", "$90^\\circ$", "$180^\\circ$"],
+                answer: 2,
+                explanation: "উভয়পক্ষকে বর্গ করলে $4AB\\cos\\theta = 0 \\Rightarrow \\theta = 90^\\circ$।"
+            },
+            {
+                id: 98, ref: "[72]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$(\\hat{i} + \\hat{j}) \\times \\hat{k} = ?$",
+                options: ["$\\hat{i} - \\hat{j}$", "$\\hat{j} - \\hat{i}$", "$\\hat{i} + \\hat{j}$", "$0$"],
+                answer: 0,
+                explanation: "$(\\hat{i} \\times \\hat{k}) + (\\hat{j} \\times \\hat{k}) = -\\hat{j} + \\hat{i} = \\hat{i} - \\hat{j}$।"
+            },
+            {
+                id: 99, ref: "[74]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "দুটি ভেক্টরের স্কেলার গুণফল $18$ এবং ভেক্টর গুণফলের মান $6\\sqrt{3}$ হলে ভেক্টরদ্বয়ের মধ্যবর্তী কোণ কত?",
+                options: ["$30^\\circ$", "$45^\\circ$", "$60^\\circ$", "$90^\\circ$"],
+                answer: 0,
+                explanation: "$\\tan\\theta = \\frac{6\\sqrt{3}}{18} = \\frac{\\sqrt{3}}{3} = \\frac{1}{\\sqrt{3}} \\Rightarrow \\theta = 30^\\circ$।"
+            },
+            {
+                id: 100, ref: "[76]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "কোনো সামান্তরিকের দুটি কর্ণ $\\vec{A} = 4\\hat{i} - 4\\hat{j} + 2\\hat{k}$ এবং $\\vec{B} = 3\\hat{i} - 3\\hat{j} + \\hat{k}$ দ্বারা নির্দেশিত হলে এর ক্ষেত্রফল কত?",
+                options: ["$\\sqrt{2}$", "$2\\sqrt{2}$", "$4$", "$2$"],
+                answer: 0,
+                explanation: "ক্ষেত্রফল = $\\frac{1}{2}|\\vec{A} \\times \\vec{B}| = \\frac{1}{2}|2\\hat{i} + 2\\hat{j}| = \\frac{1}{2}(2\\sqrt{2}) = \\sqrt{2}$ বর্গ একক।"
+            },
+            {
+                id: 101, ref: "[77]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\hat{k} \\times (\\hat{j} + \\hat{k}) = ?$",
+                options: ["$\\hat{i}$", "$-\\hat{i}$", "$\\hat{j}$", "$0$"],
+                answer: 1,
+                explanation: "$(\\hat{k} \\times \\hat{j}) + (\\hat{k} \\times \\hat{k}) = -\\hat{i} + 0 = -\\hat{i}$।"
+            },
+            {
+                id: 102, ref: "[80]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = \\hat{i} + \\hat{j}$-এর সমান্তরাল ভেক্টর কোনটি?",
+                options: ["$\\hat{i} + \\hat{k}$", "$\\hat{j} + \\hat{k}$", "$2\\hat{i} + 2\\hat{j}$", "$2\\hat{i} + 2\\hat{k}$"],
+                answer: 2,
+                explanation: "$2\\hat{i} + 2\\hat{j} = 2(\\hat{i} + \\hat{j}) = 2\\vec{A}$, যা $\\vec{A}$-এর সমান্তরাল।"
+            },
+            {
+                id: 103, ref: "[81, 83]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\hat{i} \\times (\\hat{j} \\times \\hat{k}) = ?$",
+                options: ["$\\hat{i}$", "$\\hat{j}$", "$\\hat{k}$", "$0$"],
+                answer: 3,
+                explanation: "$\\hat{j} \\times \\hat{k} = \\hat{i}$, এবং $\\hat{i} \\times \\hat{i} = 0$।"
+            },
+            {
+                id: 104, ref: "[82]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$|A| = |B| = 3$ এবং $\\vec{A}$ ও $\\vec{B}$-এর মধ্যবর্তী কোণ $\\theta$ হলে $|\\vec{A} \\times \\vec{B}| = ?$",
+                options: ["$9\\sin\\theta$", "$9\\cos\\theta$", "$6\\sin\\theta$", "$3\\sin\\theta$"],
+                answer: 0,
+                explanation: "$|\\vec{A} \\times \\vec{B}| = AB\\sin\\theta = 3 \\times 3 \\sin\\theta = 9\\sin\\theta$।"
+            },
+            {
+                id: 105, ref: "[84]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$(\\hat{j} \\times \\hat{k}) \\times (\\hat{j} \\times \\hat{i}) = ?$",
+                options: ["$\\hat{j}$", "$-\\hat{j}$", "$\\hat{k}$", "$-\\hat{k}$"],
+                answer: 0,
+                explanation: "$(\\hat{j} \\times \\hat{k}) = \\hat{i}$ এবং $(\\hat{j} \\times \\hat{i}) = -\\hat{k}$। অতএব, $\\hat{i} \\times (-\\hat{k}) = -(\\hat{i} \\times \\hat{k}) = -(-\\hat{j}) = \\hat{j}$।"
+            },
+            {
+                id: 106, ref: "[85]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$|\\hat{a} + \\hat{b}| = \\sqrt{3}$ হলে একক ভেক্টর $\\hat{a}$ ও $\\hat{b}$-এর মধ্যবর্তী কোণ কত?",
+                options: ["$30^\\circ$", "$60^\\circ$", "$90^\\circ$", "$120^\\circ$"],
+                answer: 1,
+                explanation: "$1^2 + 1^2 + 2(1)(1)\\cos\\theta = (\\sqrt{3})^2 \\Rightarrow 2 + 2\\cos\\theta = 3 \\Rightarrow \\cos\\theta = 0.5 \\Rightarrow \\theta = 60^\\circ$।"
+            },
+            {
+                id: 107, ref: "[87]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\hat{i} \\times (\\hat{i} \\times \\hat{j}) = ?$",
+                options: ["$\\hat{j}$", "$-\\hat{j}$", "$\\hat{k}$", "$-\\hat{k}$"],
+                answer: 1,
+                explanation: "$\\hat{i} \\times \\hat{j} = \\hat{k}$, এবং $\\hat{i} \\times \\hat{k} = -\\hat{j}$।"
+            },
+            {
+                id: 108, ref: "[88]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "একটি বস্তুর উপর $\\vec{F} = (2\\hat{i} + 3\\hat{j} - 4\\hat{k})\\text{ N}$ বল প্রয়োগের ফলে সেটি $(3, 2, -1)$ বিন্দু হতে $(4, 5, 1)$ বিন্দুতে স্থানান্তরিত হয়। কৃতকাজ কত?",
+                options: ["$3\\text{ J}$", "$11\\text{ J}$", "$19\\text{ J}$", "$5\\text{ J}$"],
+                answer: 0,
+                explanation: "$\\vec{r} = \\hat{i} + 3\\hat{j} + 2\\hat{k}$। $W = \\vec{F}\\cdot\\vec{r} = 2 + 9 - 8 = 3\\text{ J}$।"
+            },
+            {
+                id: 109, ref: "[90]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$3\\text{ N}$ ও $4\\text{ N}$ মানের দুটি বল একটি বিন্দুতে পরস্পর লম্বভাবে ক্রিয়া করলে এদের ভেক্টর গুণফলের মান কত হবে?",
+                options: ["$0$", "$5$", "$7$", "$12$"],
+                answer: 3,
+                explanation: "$|\\vec{A} \\times \\vec{B}| = AB\\sin 90^\\circ = 3 \\times 4 \\times 1 = 12$।"
+            },
+            {
+                id: 110, ref: "[91]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = \\hat{i}$ এবং $\\vec{B} = 2\\hat{i} + \\hat{k}$ হলে $\\vec{A}$ ও $\\vec{B}$-এর মধ্যবর্তী কোণ কত?",
+                options: ["$\\cos^{-1}(\\frac{2}{\\sqrt{5}})$", "$\\cos^{-1}(\\frac{1}{\\sqrt{5}})$", "$45^\\circ$", "$60^\\circ$"],
+                answer: 0,
+                explanation: "$\\cos\\theta = \\frac{\\vec{A}\\cdot\\vec{B}}{|A||B|} = \\frac{2}{1 \\times \\sqrt{2^2 + 1^2}} = \\frac{2}{\\sqrt{5}}$।"
+            },
+            {
+                id: 111, ref: "[93]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{P}$ ও $\\vec{Q}$ দুটি ভেক্টর রাশির মধ্যবর্তী কোণ $120^\\circ$ এবং $P, Q$-এর মান সমান হলে তাদের লব্ধির মান কত?",
+                options: ["$P$", "$2P$", "$\\sqrt{3}P$", "$0$"],
+                answer: 0,
+                explanation: "$120^\\circ$ কোণে ক্রিয়ারত দুটি সমমানের ভেক্টরের লব্ধি যেকোনো একটি ভেক্টরের সমান ($P$) হয়।"
+            },
+            {
+                id: 112, ref: "[94]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$4$ একক ও $5$ একক মানের দুটি ভেক্টর কোনো বিন্দুতে $60^\\circ$ কোণে ক্রিয়াশীল হলে স্কেলার গুণফল কত হবে?",
+                options: ["$10$", "$10\\sqrt{3}$", "$20$", "$5$"],
+                answer: 0,
+                explanation: "$\\vec{A} \\cdot \\vec{B} = AB\\cos 60^\\circ = 4 \\times 5 \\times 0.5 = 10$।"
+            },
+            {
+                id: 113, ref: "[96]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "একটি কণার উপর $\\vec{F} = (2\\hat{i} + 3\\hat{j} - \\hat{k})\\text{ N}$ বল প্রয়োগ করায় কণাটির $\\vec{r} = (\\hat{i} + \\hat{j} + \\hat{k})\\text{ m}$ সরণ ঘটে। $\\vec{F}$ ও $\\vec{r}$-এর মধ্যবর্তী কোণ কত?",
+                options: ["$51.89^\\circ$", "$38.11^\\circ$", "$60^\\circ$", "$45^\\circ$"],
+                answer: 0,
+                explanation: "$\\cos\\theta = \\frac{2 + 3 - 1}{\\sqrt{14} \\times \\sqrt{3}} = \\frac{4}{\\sqrt{42}} = 0.6172 \\Rightarrow \\theta = 51.89^\\circ$।"
+            },
+            {
+                id: 114, ref: "[98, 101]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{F} = (2\\hat{i} + 3\\hat{j})\\text{ N}$ এবং $\\vec{r} = (3\\hat{i} + 4\\hat{j} - 2\\hat{k})\\text{ m}$ হলে কৃতকাজ $W$ কত?",
+                options: ["$18\\text{ J}$", "$16\\text{ J}$", "$6\\text{ J}$", "$20\\text{ J}$"],
+                answer: 0,
+                explanation: "$W = \\vec{F} \\cdot \\vec{r} = (2)(3) + (3)(4) + (0)(-2) = 6 + 12 = 18\\text{ J}$।"
+            },
+            {
+                id: 115, ref: "[99]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = 3\\hat{i} + 2\\hat{j} + \\hat{k}$ এবং $\\vec{B} = 6\\hat{i} - m\\hat{j} + 4\\hat{k}$ হলে $m$-এর কত মানের জন্য ভেক্টরদ্বয় লম্ব হবে?",
+                options: ["$11$", "$-11$", "$7$", "$22$"],
+                answer: 0,
+                explanation: "$18 - 2m + 4 = 0 \\Rightarrow 2m = 22 \\Rightarrow m = 11$।"
+            },
+            {
+                id: 116, ref: "[100]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = \\hat{i} + \\hat{j} + \\hat{k}$ এবং $\\vec{B} = 2\\hat{i} + 2\\hat{j} + 2\\hat{k}$ হলে $\\vec{B}$ বরাবর $\\vec{A}$-এর লম্ব অভিক্ষেপ কত?",
+                options: ["$\\sqrt{3}$", "$2\\sqrt{3}$", "$\\frac{1}{\\sqrt{3}}$", "$3$"],
+                answer: 0,
+                explanation: "$\\frac{\\vec{A} \\cdot \\vec{B}}{|B|} = \\frac{2 + 2 + 2}{\\sqrt{4 + 4 + 4}} = \\frac{6}{2\\sqrt{3}} = \\sqrt{3}$।"
+            },
+            {
+                id: 117, ref: "[102]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$(\\hat{i} + \\hat{j}) \\cdot \\hat{k} = ?$",
+                options: ["$1$", "$2$", "$0$", "$-1$"],
+                answer: 2,
+                explanation: "$\\hat{i}\\cdot\\hat{k} + \\hat{j}\\cdot\\hat{k} = 0 + 0 = 0$।"
+            },
+            {
+                id: 118, ref: "[104]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = 2\\hat{i} + 3\\hat{j}$ এবং $\\vec{B} = m\\hat{i} - 2\\hat{j}$; $m$-এর মান কত হলে ভেক্টরদ্বয় পরস্পর লম্ব হবে?",
+                options: ["$3$", "$-3$", "$2$", "$6$"],
+                answer: 0,
+                explanation: "$2m - 6 = 0 \\Rightarrow m = 3$।"
+            },
+            {
+                id: 119, ref: "[105]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$(\\hat{j} + \\hat{k}) \\times \\hat{k} = ?$",
+                options: ["$\\hat{i}$", "$-\\hat{i}$", "$\\hat{j}$", "$0$"],
+                answer: 0,
+                explanation: "$(\\hat{j} \\times \\hat{k}) + (\\hat{k} \\times \\hat{k}) = \\hat{i} + 0 = \\hat{i}$।"
+            },
+            {
+                id: 120, ref: "[110]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "দুটি ভেক্টর রাশির স্কেলার গুণফল $\\sqrt{18}$ এবং ভেক্টর গুণফলের মান $\\sqrt{6}$ হলে ভেক্টরদ্বয়ের মধ্যবর্তী কোণ কত?",
+                options: ["$30^\\circ$", "$45^\\circ$", "$60^\\circ$", "$90^\\circ$"],
+                answer: 0,
+                explanation: "$\\tan\\theta = \\frac{\\sqrt{6}}{\\sqrt{18}} = \\frac{1}{\\sqrt{3}} \\Rightarrow \\theta = 30^\\circ$।"
+            },
+            {
+                id: 121, ref: "[111]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} = 2\\hat{i} + x\\hat{j} - 4\\hat{k}$ এবং $\\vec{B} = y\\hat{i} + 6\\hat{j} - 8\\hat{k}$ ভেক্টরদ্বয় পরস্পর সমান্তরাল হলে $x$ ও $y$-এর মান কত?",
+                options: ["$x = 3, y = 4$", "$x = 4, y = 3$", "$x = -3, y = 4$", "$x = 6, y = 2$"],
+                answer: 0,
+                explanation: "$\\frac{2}{y} = \\frac{x}{6} = \\frac{-4}{-8} = \\frac{1}{2} \\Rightarrow x = 3$ এবং $y = 4$।"
+            },
+            {
+                id: 122, ref: "[113]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$|A| = 15\\text{ N}, |B| = 10\\text{ N}$ এবং চিত্রানুযায়ী এদের মধ্যবর্তী কোণ $180^\\circ - 60^\\circ = 120^\\circ$ হলে $|\\vec{A} + \\vec{B}| = ?$",
+                options: ["$13.23\\text{ N}$", "$21.79\\text{ N}$", "$25\\text{ N}$", "$5\\text{ N}$"],
+                answer: 0,
+                explanation: "$\\sqrt{15^2 + 10^2 + 2(15)(10)\\cos 120^\\circ} = \\sqrt{225 + 100 - 150} = \\sqrt{175} = 13.23\\text{ N}$।"
+            },
+            {
+                id: 123, ref: "[120]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{M} = 3\\hat{j} - 2\\hat{k}$-এর উপর লম্ব কোনগুলো? (i) $4\\hat{i}$ (ii) $2\\hat{j}$ (iii) $2\\hat{j} + 3\\hat{k}$",
+                options: ["i ও ii", "i ও iii", "ii ও iii", "i, ii ও iii"],
+                answer: 1,
+                explanation: "(i) $\\vec{M} \\cdot 4\\hat{i} = 0$ এবং (iii) $\\vec{M} \\cdot (2\\hat{j} + 3\\hat{k}) = 6 - 6 = 0$। তাই i ও iii লম্ব।"
+            },
+            {
+                id: 124, ref: "[127]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{A} + \\vec{B} = 12\\hat{i} - 4\\hat{j} + 8\\hat{k}$ এবং $\\vec{A} - \\vec{B} = -6\\hat{i} + 12\\hat{j} + 10\\hat{k}$ হলে $\\vec{B}$ ভেক্টরটি কত?",
+                options: ["$3\\hat{i} + 4\\hat{j} + 9\\hat{k}$", "$9\\hat{i} - 8\\hat{j} - \\hat{k}$", "$9\\hat{i} + 8\\hat{j} - \\hat{k}$", "$6\\hat{i} - 16\\hat{j} - 2\\hat{k}$"],
+                answer: 1,
+                explanation: "$\\vec{B} = \\frac{(\\vec{A}+\\vec{B}) - (\\vec{A}-\\vec{B})}{2} = \\frac{18\\hat{i} - 16\\hat{j} - 2\\hat{k}}{2} = 9\\hat{i} - 8\\hat{j} - \\hat{k}$।"
+            },
+            {
+                id: 125, ref: "[128]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "উপরের তথ্যে (যেখানে $\\vec{A} = 3\\hat{i} + 4\\hat{j} + 9\\hat{k}$ এবং $\\vec{B} = 9\\hat{i} - 8\\hat{j} - \\hat{k}$) $\\vec{A} \\cdot \\vec{B}$-এর মান কত?",
+                options: ["$-14$", "$14$", "$50$", "$0$"],
+                answer: 0,
+                explanation: "$\\vec{A} \\cdot \\vec{B} = (3)(9) + (4)(-8) + (9)(-1) = 27 - 32 - 9 = -14$।"
+            },
+            {
+                id: 126, ref: "[129]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "$\\vec{P} = 2\\hat{i} + \\hat{j} + \\hat{k}$ এবং $\\vec{Q} = \\hat{i} + 2\\hat{j} - 2\\hat{k}$ হলে ভেক্টরদ্বয়ের লব্ধির মান কত?",
+                options: ["$\\sqrt{19}$", "$\\sqrt{17}$", "$5$", "$\\sqrt{14}$"],
+                answer: 0,
+                explanation: "$\\vec{R} = \\vec{P} + \\vec{Q} = 3\\hat{i} + 3\\hat{j} - \\hat{k}$। মান = $\\sqrt{3^2 + 3^2 + (-1)^2} = \\sqrt{19}$।"
+            },
+            {
+                id: 127, ref: "[130]", category: "math", topic: "৭. স্কেলার ও ভেক্টর গুণন",
+                question: "উপরের তথ্যে $\\vec{P}$ ও $\\vec{Q}$-এর লব্ধির সমান্তরাল একক ভেক্টর কত?",
+                options: ["$\\frac{3\\hat{i} + 3\\hat{j} - \\hat{k}}{\\sqrt{19}}$", "$\\frac{3\\hat{i} + 3\\hat{j} + \\hat{k}}{\\sqrt{19}}$", "$\\frac{\\hat{i} - \\hat{j} + 3\\hat{k}}{\\sqrt{11}}$", "$\\frac{3\\hat{i} + 3\\hat{j} - \\hat{k}}{19}$"],
+                answer: 0,
+                explanation: "সমান্তরাল একক ভেক্টর = $\\frac{\\vec{R}}{|R|} = \\frac{3\\hat{i} + 3\\hat{j} - \\hat{k}}{\\sqrt{19}}$।"
+            },
+            {
+                id: 128, ref: "[134]", category: "math", topic: "৯. ভেক্টর ক্যালকুলাস",
+                question: "কোনো গতিশীল কণার অবস্থান ভেক্টর $\\vec{r} = \\hat{i}\\cos 5t + \\hat{j}\\sin 5t$ হলে কণার তাৎক্ষণিক বেগ কত হবে?",
+                options: ["$5\\hat{i}\\sin 5t - 5\\hat{j}\\cos 5t$", "$-5\\hat{i}\\sin 5t + 5\\hat{j}\\cos 5t$", "$-\\hat{i}\\sin 5t + \\hat{j}\\cos 5t$", "$5\\hat{i}\\cos 5t + 5\\hat{j}\\sin 5t$"],
+                answer: 1,
+                explanation: "$\\vec{v} = \\frac{d\\vec{r}}{dt} = -5\\hat{i}\\sin 5t + 5\\hat{j}\\cos 5t$।"
+            },
+            {
+                id: 129, ref: "[136]", category: "math", topic: "১০. ভেক্টর অপারেটর",
+                question: "$\\vec{r} = 3x\\hat{i} - 2y\\hat{j} + 4z\\hat{k}$ হলে $\\nabla \\cdot \\vec{r} = ?$",
+                options: ["$5$", "$9$", "$3$", "$-24$"],
+                answer: 0,
+                explanation: "$\\nabla \\cdot \\vec{r} = \\frac{\\partial}{\\partial x}(3x) + \\frac{\\partial}{\\partial y}(-2y) + \\frac{\\partial}{\\partial z}(4z) = 3 - 2 + 4 = 5$।"
+            },
+            {
+                id: 130, ref: "[140]", category: "math", topic: "১০. ভেক্টর অপারেটর",
+                question: "$\\vec{V} = x^2\\hat{i} - 2z\\hat{j} + y\\hat{k}$ হলে $\\text{div } \\vec{V} = ?$",
+                options: ["$2x$", "$2x - 2 + 1$", "$2x\\hat{i}$", "$0$"],
+                answer: 0,
+                explanation: "$\\nabla \\cdot \\vec{V} = \\frac{\\partial}{\\partial x}(x^2) + \\frac{\\partial}{\\partial y}(-2z) + \\frac{\\partial}{\\partial z}(y) = 2x + 0 + 0 = 2x$।"
+            }
+        ];
+
+        let score = 0;
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let userAnswers = {};
+
+        function updateCounts() {
+            document.getElementById('count-all').innerText = quizData.length;
+            document.getElementById('count-concept').innerText = quizData.filter(q => q.category === 'concept').length;
+            document.getElementById('count-math').innerText = quizData.filter(q => q.category === 'math').length;
+        }
+
+        function renderQuiz() {
+            const container = document.getElementById('quiz-container');
+            container.innerHTML = '';
+
+            const filteredData = quizData.filter(q => {
+                const matchesCat = currentFilter === 'all' || q.category === currentFilter;
+                const matchesSearch = searchQuery === '' || 
+                    q.question.toLowerCase().includes(searchQuery) || 
+                    q.topic.toLowerCase().includes(searchQuery) || 
+                    q.ref.toLowerCase().includes(searchQuery);
+                return matchesCat && matchesSearch;
+            });
+
+            updateStats();
+
+            if (filteredData.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500">
+                        দুঃখিত, আপনার অনুসন্ধানের সাথে মিলে এমন কোনো প্রশ্ন পাওয়া যায়নি।
+                    </div>
+                `;
+                return;
+            }
+
+            filteredData.forEach((item, index) => {
+                const isAnswered = userAnswers.hasOwnProperty(item.id);
+                const selectedOpt = userAnswers[item.id];
+
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 transition hover:shadow-md";
+
+                const badgeColor = item.category === 'concept' 
+                    ? 'bg-amber-100 text-amber-800 border-amber-200' 
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                const badgeText = item.category === 'concept' ? 'ধারণাভিত্তিক' : 'গাণিতিক';
+
+                let optionsHtml = '';
+                const bengaliLabels = ['ক', 'খ', 'গ', 'ঘ'];
+
+                item.options.forEach((opt, optIdx) => {
+                    let btnStyle = "bg-slate-50 border-slate-200 text-slate-700 hover:bg-indigo-50 hover:border-indigo-300";
+                    let iconHtml = `<span class="w-7 h-7 rounded-full bg-white border border-slate-300 flex items-center justify-center text-sm font-bold text-slate-600 shrink-0">${bengaliLabels[optIdx]}</span>`;
+
+                    if (isAnswered) {
+                        if (optIdx === item.answer) {
+                            btnStyle = "bg-emerald-50 border-emerald-500 text-emerald-900 font-semibold ring-1 ring-emerald-500";
+                            iconHtml = `<span class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center text-sm font-bold shrink-0">✓</span>`;
+                        } else if (optIdx === selectedOpt) {
+                            btnStyle = "bg-rose-50 border-rose-500 text-rose-900 font-semibold ring-1 ring-rose-500";
+                            iconHtml = `<span class="w-7 h-7 rounded-full bg-rose-500 text-white flex items-center justify-center text-sm font-bold shrink-0">✕</span>`;
+                        } else {
+                            btnStyle = "bg-slate-50 border-slate-200 text-slate-400 opacity-60";
+                        }
+                    }
+
+                    optionsHtml += `
+                        <button 
+                            onclick="handleSelect(${item.id}, ${optIdx})" 
+                            ${isAnswered ? 'disabled' : ''} 
+                            class="option-btn w-full text-left p-3.5 rounded-xl border flex items-center gap-3.5 ${btnStyle}">
+                            ${iconHtml}
+                            <span class="text-base leading-snug">${opt}</span>
+                        </button>
+                    `;
+                });
+
+                // Show explanation ONLY if answered AND explanation is non-empty
+                const hasExplanation = item.explanation && item.explanation.trim().length > 0;
+                const explanationHtml = (isAnswered && hasExplanation) ? `
+                    <div class="mt-4 p-4 rounded-xl bg-indigo-50/80 border border-indigo-100 text-slate-700 text-sm sm:text-base">
+                        <span class="font-bold text-indigo-800 block mb-1">💡 ব্যাখ্যা:</span>
+                        ${item.explanation}
+                    </div>
+                ` : '';
+
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg">প্রশ্ন ${item.id}</span>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg border ${badgeColor}">${badgeText}</span>
+                            <span class="text-xs text-slate-500 font-medium">• ${item.topic}</span>
+                        </div>
+                        <span class="text-xs font-mono text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200">বইয়ের নং: ${item.ref}</span>
+                    </div>
+                    <h2 class="text-lg sm:text-xl font-semibold text-slate-900 mb-4 leading-relaxed">${item.question}</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${optionsHtml}
+                    </div>
+                    ${explanationHtml}
+                `;
+
+                container.appendChild(card);
+            });
+
+            if (window.MathJax) {
+                MathJax.typesetPromise();
+            }
+        }
+
+        function handleSelect(qId, optIdx) {
+            if (userAnswers.hasOwnProperty(qId)) return;
+
+            userAnswers[qId] = optIdx;
+            const question = quizData.find(q => q.id === qId);
+            
+            if (optIdx === question.answer) {
+                score++;
+            }
+
+            renderQuiz();
+        }
+
+        function updateStats() {
+            document.getElementById('score-display').innerText = score;
+            document.getElementById('answered-display').innerText = `${Object.keys(userAnswers).length} / ${quizData.length}`;
+        }
+
+        function filterQuestions(cat) {
+            currentFilter = cat;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = "filter-btn active bg-indigo-600 text-white px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium shadow-sm transition";
+                } else {
+                    btn.className = "filter-btn bg-white text-slate-600 hover:bg-slate-100 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-slate-200 transition";
+                }
+            });
+            renderQuiz();
+        }
+
+        function handleSearch() {
+            searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+            renderQuiz();
+        }
+
+        function resetQuiz() {
+            score = 0;
+            userAnswers = {};
+            renderQuiz();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        window.onload = () => {
+            updateCounts();
+            renderQuiz();
+        };
+    </script>
+</body>
+</html>

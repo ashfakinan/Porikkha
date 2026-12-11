@@ -999,6 +999,78 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
             </div>
 
+            <details className="mb-4" open>
+              <summary className="font-mono-num text-xs cursor-pointer py-2" style={{ color: 'var(--accent)' }}>
+                AI HTML Generator Prompt &amp; Instructions (Click to toggle)
+              </summary>
+              <div
+                className="p-4 mt-2 space-y-3"
+                style={{
+                  border: '1px solid var(--ink)',
+                  background: 'var(--surface)',
+                  borderRadius: '2px',
+                }}
+              >
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+                  Copy this prompt and give it to any AI (Gemini, ChatGPT) to instantly generate fully compatible Porikkha HTML MCQ sheets for Physics, Chemistry, Math, or Biology.
+                </p>
+                <div
+                  className="p-3 font-mono text-[11px] overflow-x-auto max-h-40 whitespace-pre"
+                  style={{
+                    background: 'var(--bg)',
+                    border: '1px solid var(--line)',
+                    borderRadius: '2px',
+                  }}
+                >{`You are an expert HSC and Admission MCQ content generator for Bangladesh curriculum (Physics, Chemistry, Math, Biology). Generate a complete, valid .html file containing multiple-choice questions for [SUBJECT] - [CHAPTER] following this exact HTML structure:
+
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>MCQ Sheet</title></head>
+<body>
+  <div class="mcq-item" data-correct="1">
+    <div class="question">Question text with $latex$ math if needed</div>
+    <div class="option">Option A</div>
+    <div class="option">Option B</div>
+    <div class="option">Option C</div>
+    <div class="option">Option D</div>
+    <div class="explanation">Step-by-step explanation.</div>
+  </div>
+</body>
+</html>`}</div>
+                <button
+                  type="button"
+                  className="porikkha-btn sm"
+                  onClick={() => {
+                    const promptText = `You are an expert HSC and Admission MCQ content generator for Bangladesh curriculum (Physics, Chemistry, Math, Biology). Generate a complete, valid .html file containing multiple-choice questions for [SUBJECT] - [CHAPTER] following this exact HTML structure:
+
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>MCQ Sheet</title></head>
+<body>
+  <div class="mcq-item" data-correct="1">
+    <div class="question">Question text with $latex$ math if needed</div>
+    <div class="option">Option A</div>
+    <div class="option">Option B</div>
+    <div class="option">Option C</div>
+    <div class="option">Option D</div>
+    <div class="explanation">Step-by-step explanation.</div>
+  </div>
+</body>
+</html>
+
+Rules:
+1. Generate 20+ high-yield board and admission MCQs.
+2. Use $math$ for math equations.
+3. data-correct is 1-4 (1=A, 2=B, 3=C, 4=D).`;
+                    navigator.clipboard.writeText(promptText);
+                    showToast('AI Prompt copied to clipboard!');
+                  }}
+                >
+                  Copy AI HTML Generator Prompt
+                </button>
+              </div>
+            </details>
+
             <details className="mb-4">
               <summary className="font-mono-num text-xs cursor-pointer py-2">
                 Parser selectors (match your HTML structure)
